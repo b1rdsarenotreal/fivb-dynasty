@@ -1,0 +1,115 @@
+"""UI smoke test: serves the app, walks every page for men and women, enters set scores,
+plays several seasons, and fails on any page error.
+Run: python3 tests/ui_test.py   (Playwright + Chromium). Screenshots go to $SHOTS (default ./shots)."""
+import os, threading, http.server, functools
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+OUT = os.environ.get("SHOTS", os.path.join(ROOT, "shots"))
+os.makedirs(OUT, exist_ok=True)
+handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=ROOT)
+handler.log_message = lambda *a: None
+srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), handler)
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+URL = f"http://127.0.0.1:{srv.server_address[1]}/"
+errors = []
+
+def shot(pg, name, full=True):
+    pg.wait_for_timeout(150)
+    pg.screenshot(path=f"{OUT}/{name}.png", full_page=full)
+
+def go(pg, h):
+    pg.goto(URL + "#" + h)
+    pg.wait_for_selector("#app > *")
+    assert "Something went wrong" not in pg.inner_text("#app"), (h, pg.inner_text("#app")[:800])
+
+def season(pg):
+    pg.click(".clock [data-scope=year]")
+    pg.wait_for_selector(".clock [data-act=advance]", timeout=60000)
+
+def walk(pg, tag):
+    for h in ["home", "matches", "competitions", "ranking", "members", "confeds", "honours", "records",
+              "office", "office-qualifying", "office-rankings", "office-calendar", "office-simulation", "office-archive",
+              "family-olympics", "family-worldcup", "family-nationsleague", "family-confed", "family-vwc", "family-gcc", "family-lcq",
+              "nation-BRA", "nation-ITA-matches", "nation-USA-honours", "nation-URS", "confed-EU"]:
+        go(pg, h)
+    # every competition page and tab of this year
+    ids = pg.evaluate("() => [...document.querySelectorAll('a[href^=\"#c-\"]')].map(a => a.getAttribute('href').slice(3))")
+    go(pg, "competitions")
+    ids = pg.evaluate("() => [...new Set([...document.querySelectorAll('a[href^=\"#c-\"]')].map(a => a.getAttribute('href').slice(3)))]")
+    for cid in ids:
+        go(pg, "c-" + cid)
+        for t in pg.locator(".tabs a, .tabs button").all_inner_texts():
+            pg.click(f".tabs >> text={t}")
+            assert "Something went wrong" not in pg.inner_text("#app"), (cid, t)
+
+with sync_playwright() as p:
+    b = p.chromium.launch()
+    pg = b.new_page(viewport={"width": 1400, "height": 950})
+    pg.on("pageerror", lambda e: errors.append(str(e)))
+    pg.on("console", lambda m: m.type == "error" and "Failed to load resource" not in m.text and errors.append(m.text))
+    pg.goto(URL)
+    pg.wait_for_selector(".feature")
+    assert "1990" in pg.inner_text(".clock")
+    shot(pg, "01-overview-1990", False)
+
+    # Enter set scores (side-out era) for the first match
+    pg.click(".clock [data-scope=day]")
+    pg.wait_for_timeout(300)
+    go(pg, "c-1990-CQ-EU"); pg.click(".tabs >> text=Matches")
+    pg.locator(".mr button:has-text('Enter')").first.click()
+    pg.wait_for_selector("dialog[open] [data-ls=away]")
+    shot(pg, "02-score-entry", False)
+    for i, (a, h) in enumerate([(15, 11), (13, 15), (17, 16), (15, 8)]):
+        pg.fill(f'[data-ls=away][data-i="{i}"]', str(a)); pg.fill(f'[data-ls=home][data-i="{i}"]', str(h))
+    assert pg.input_value("#r-away") == "3" and pg.input_value("#r-home") == "1"
+    pg.click("dialog [data-act=save-score]")
+    pg.wait_for_selector("dialog[open] .rp-big")
+    assert "15–11" in pg.inner_text("dialog[open]")
+    shot(pg, "03-box-score", False)
+    pg.click("dialog [data-act=close-modal] >> nth=0")
+
+    pg.click(".clock [data-scope=week]")
+    pg.wait_for_timeout(300)
+    walk(pg, "men1990")
+    season(pg)
+    go(pg, "home"); shot(pg, "04-men-1990-done", False)
+    pg.click(".clock [data-act=advance]")
+    pg.wait_for_timeout(300)
+    # Play on to 1993 to see the USSR → Unified Team → Russia changes
+    for _ in range(3):
+        season(pg); pg.click(".clock [data-act=advance]"); pg.wait_for_timeout(200)
+    go(pg, "members"); assert "Former and suspended teams" in pg.inner_text("#app")
+    shot(pg, "05-members-1993")
+    walk(pg, "men1993")
+    go(pg, "ranking"); shot(pg, "06-ranking", False)
+    go(pg, "honours"); shot(pg, "07-honours")
+    go(pg, "c-1992-OG"); shot(pg, "08-olympics-1992", False)
+    pg.click(".tabs >> text=Knockout"); shot(pg, "08b-olympics-bracket", False)
+
+    # Women
+    pg.click(".gender-switch >> text=Women")
+    pg.wait_for_selector(".gender-switch .on >> text=Women")
+    assert "1990" in pg.inner_text(".clock")
+    go(pg, "home"); shot(pg, "09-women-1990", False)
+    season(pg)
+    go(pg, "c-1990-WC"); shot(pg, "10-women-wch-1990", False)
+    walk(pg, "women1990")
+    # Back to men: still in 1994
+    pg.click(".gender-switch >> text=Men")
+    pg.wait_for_selector(".gender-switch .on >> text=Men")
+    assert "1994" in pg.inner_text(".clock"), pg.inner_text(".clock")
+    # Reload keeps both
+    pg.reload(); pg.wait_for_selector(".feature")
+    assert "1994" in pg.inner_text(".clock")
+
+    # Phone size
+    pg.set_viewport_size({"width": 390, "height": 860})
+    go(pg, "home"); shot(pg, "11-phone", False)
+    go(pg, "c-1992-OG"); pg.click(".tabs >> text=Matches")
+    pg.locator(".mr").first.click(); pg.wait_for_selector("dialog[open]"); shot(pg, "12-phone-report", False)
+    b.close()
+
+print("errors:", errors)
+assert not errors, errors
+print("ui ok")

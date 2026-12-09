@@ -1,0 +1,266 @@
+// Derived history: season summaries, head-to-head, titles and the record book.
+import { winnerOf } from './tournament.js?v=20261209150938';
+
+const PLACE_TEXT = ['Champion', 'Runner-up', 'Third', 'Fourth'];
+
+/** Every played game in date order. */
+export function playedGames(league, filter = null) {
+  const out = [];
+  for (const c of league.competitions) {
+    for (const m of c.matches) if (m.result && (!filter || filter(c, m))) out.push({ comp: c, match: m });
+  }
+  out.sort((a, b) => a.comp.year - b.comp.year || a.match.day - b.match.day || a.match.round - b.match.round);
+  return out;
+}
+
+export function teamView(m, code) {
+  const isAway = m.away === code;
+  const f = isAway ? m.result.away : m.result.home;
+  const a = isAway ? m.result.home : m.result.away;
+  return { opp: isAway ? m.home : m.away, f, a, won: f > a, isAway };
+}
+
+export function record(games, code) {
+  let w = 0, l = 0, rf = 0, ra = 0;
+  for (const { match: m } of games) {
+    const t = teamView(m, code);
+    t.won ? w++ : l++;
+    rf += t.f;
+    ra += t.a;
+  }
+  return { w, l, rf, ra };
+}
+
+export function finishText(comp, code) {
+  const i = comp.placements.indexOf(code);
+  if (i < 0) return '';
+  if (comp.type === 'confedcup') {
+    const div = 'ABCDEFGHIJ'[comp.division] || comp.division + 1;
+    const n = comp.placements.length;
+    const tag = comp.division === 0 && i < comp.places ? ' · Challenger Cup' : comp.division > 0 && i < comp.places ? ' · Promoted' : comp.down && (comp.relegated ? comp.relegated.includes(code) : i >= n - comp.down) ? ' · Relegated' : '';
+    return `Div. ${div} ${ordinal(i + 1)}${tag}`;
+  }
+  if (comp.places && !['confed', 'vwc'].includes(comp.type) && comp.playoff) return comp.qualified?.includes(code) ? (comp.playoff.direct.includes(code) ? 'Qualified' : 'Qualified (playoff)') : comp.playoff.ties.some(t => t.hi === code || t.lo === code) ? 'Lost playoff' : 'Eliminated';
+  if (comp.places && !['confed', 'vwc'].includes(comp.type)) return comp.qualified?.includes(code) ? 'Qualified' : comp.koRounds.flat().some(id => { const m = comp.matches.find(x => x.id === id); return m.away === code || m.home === code; }) ? 'Knockout' : 'Eliminated';
+  if (i < 4 && comp.koRounds.length) return PLACE_TEXT[i];
+  if (comp.koRounds.length) {
+    const inKO = comp.koRounds.flat().some(id => {
+      const m = comp.matches.find(x => x.id === id);
+      return m.away === code || m.home === code;
+    });
+    if (inKO) {
+      const lastKO = comp.matches.filter(m => m.ko && (m.away === code || m.home === code)).pop();
+      return lastKO ? `${lastKO.stage}s` : `${i + 1}th`;
+    }
+    return comp.groups.length > 1 ? 'Group stage' : `${ordinal(i + 1)}`;
+  }
+  return ordinal(i + 1);
+}
+
+export function ordinal(n) {
+  const s = ['th', 'st', 'nd', 'rd'];
+  const v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]);
+}
+
+/** A nation's year: record, events and finishes, year-end rank. */
+export function nationYear(league, code, year) {
+  const games = playedGames(league, (c, m) => c.year === year && (m.away === code || m.home === code));
+  const rec = record(games, code);
+  const events = league.competitions
+    .filter(c => c.year === year && c.type !== 'friendly' && c.entrants.includes(code))
+    .map(c => ({ comp: c, finish: c.status === 'done' ? finishText(c, code) : 'In progress', place: c.placements.indexOf(code) }));
+  const snap = league.rankHistory.find(h => h.label === `${year} end`);
+  let rankEnd = null;
+  if (snap) rankEnd = Object.keys(snap.points).sort((a, b) => snap.points[b] - snap.points[a]).indexOf(code) + 1 || null;
+  return { year, games, ...rec, events, rankEnd };
+}
+
+export function nationYears(league, code) {
+  const years = [...new Set(league.competitions.map(c => c.year))].sort((a, b) => b - a);
+  return years.map(y => nationYear(league, code, y)).filter(y => y.games.length || y.events.length);
+}
+
+export function headToHead(league, code) {
+  const map = {};
+  for (const g of playedGames(league, (c, m) => m.away === code || m.home === code)) {
+    const t = teamView(g.match, code);
+    const r = (map[t.opp] = map[t.opp] || { opp: t.opp, w: 0, l: 0, rf: 0, ra: 0, last: null });
+    t.won ? r.w++ : r.l++;
+    r.rf += t.f;
+    r.ra += t.a;
+    r.last = g;
+  }
+  return Object.values(map).sort((a, b) => b.w + b.l - (a.w + a.l) || b.w - a.w);
+}
+
+export function titles(league) {
+  const t = {};
+  for (const c of league.competitions) {
+    if (c.status !== 'done' || !TITLE_TYPES.includes(c.type)) continue;
+    const code = c.placements[0];
+    t[code] = t[code] || { code, olympics: 0, worldcup: 0, nationsleague: 0, confed: 0, challenger: 0, medals: [0, 0, 0] };
+    t[code][c.type]++;
+    if (c.type === 'olympics' || c.type === 'worldcup') {
+      c.placements.slice(0, 3).forEach((p, i) => {
+        t[p] = t[p] || { code: p, olympics: 0, worldcup: 0, nationsleague: 0, confed: 0, challenger: 0, medals: [0, 0, 0] };
+        t[p].medals[i]++;
+      });
+    }
+  }
+  return Object.values(t);
+}
+
+export function recordBook(league) {
+  const games = playedGames(league);
+  const pts = g => g.match.result.pts;
+  const withPts = games.filter(g => pts(g));
+  // Most one-sided: biggest points margin in a straight-sets win.
+  const biggest = withPts
+    .map(g => ({ ...g, margin: Math.abs(pts(g).away - pts(g).home) }))
+    .sort((a, b) => b.margin - a.margin)
+    .slice(0, 10);
+  // Highest-scoring matches (total points).
+  const marathons = withPts.map(g => ({ ...g, total: pts(g).away + pts(g).home })).sort((a, b) => b.total - a.total).slice(0, 10);
+  // Longest single sets.
+  const sets = [];
+  for (const g of withPts) {
+    const l = g.match.result.line;
+    l.away.forEach((a, i) => sets.push({ ...g, set: i + 1, a, h: l.home[i], total: a + l.home[i] }));
+  }
+  sets.sort((a, b) => b.total - a.total);
+  // Comebacks: won from two sets down.
+  const comebacks = [];
+  for (const g of withPts) {
+    const l = g.match.result.line;
+    if (l.away.length !== 5) continue;
+    const winA = g.match.result.away > g.match.result.home;
+    const lostFirstTwo = [0, 1].every(i => (winA ? l.away[i] < l.home[i] : l.home[i] < l.away[i]));
+    if (lostFirstTwo) comebacks.push({ ...g, code: winA ? g.match.away : g.match.home });
+  }
+  // Win streaks across all games
+  const cur = {}, start = {}, best = [];
+  for (const g of games) {
+    const w = winnerOf(g.match);
+    const l = w === g.match.away ? g.match.home : g.match.away;
+    if (!cur[w]) start[w] = g;
+    cur[w] = (cur[w] || 0) + 1;
+    if (cur[l]) best.push({ code: l, n: cur[l], from: start[l], to: g });
+    cur[l] = 0;
+  }
+  for (const [code, n] of Object.entries(cur)) if (n) best.push({ code, n, from: start[code], to: null, active: true });
+  best.sort((a, b) => b.n - a.n);
+  // Best seasons
+  const seasons = [];
+  const years = [...new Set(league.competitions.map(c => c.year))];
+  for (const y of years) {
+    for (const code of Object.keys(league.nations)) {
+      const yr = games.filter(g => g.comp.year === y && (g.match.away === code || g.match.home === code));
+      if (yr.length < 10) continue;
+      const r = record(yr, code);
+      seasons.push({ code, year: y, ...r, pct: r.w / (r.w + r.l) });
+    }
+  }
+  seasons.sort((a, b) => b.pct - a.pct || b.w - a.w);
+  const fiveSetters = games.filter(g => g.match.result.away + g.match.result.home === 5).length;
+  return {
+    biggest,
+    marathons,
+    longestSets: sets.slice(0, 10),
+    comebacks: comebacks.reverse().slice(0, 12),
+    comebackCount: comebacks.length,
+    streaks: best.slice(0, 10),
+    seasons: seasons.slice(0, 10),
+    totalGames: games.length,
+    fiveSetters,
+  };
+}
+
+// ---------- Federation views ----------
+export const FAMILIES = [
+  { key: 'olympics', name: 'Olympic Volleyball Tournament', short: 'Olympics', every: 'Every four years (1992, 1996, …)' },
+  { key: 'worldcup', name: 'FIVB World Championship', short: 'World Championship', every: 'Every four years to 2022, then every odd year from 2025' },
+  { key: 'nationsleague', name: 'World League · Grand Prix · Nations League', short: 'VNL', every: 'Every year (World League for men from 1990 and Grand Prix for women from 1993, then the VNL from 2018)' },
+  { key: 'vwc', name: 'FIVB World Cup', short: 'World Cup', every: 'Every four years in Japan, 1991–2019' },
+  { key: 'gcc', name: 'FIVB World Grand Champions Cup', short: 'Grand Champions Cup', every: 'Every four years in Japan, 1993–2017' },
+  { key: 'confed', name: 'Continental Championships', short: 'Continental Championships', every: 'Every odd year to 2023, every even year from 2026' },
+  { key: 'challenger', name: 'FIVB Challenger Cup', short: 'Challenger Cup', every: 'Every year from 2018' },
+  { key: 'lcq', name: 'Olympic Qualification Tournament', short: 'Olympic Qualification', every: 'The year before each Olympics', qual: true },
+  { key: 'confedqual', name: 'Continental Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each continental championship', qual: true },
+  { key: 'confedcup', name: 'Confederation Cups', short: 'Confederation Cups', every: 'Not used in volleyball', qual: true },
+  { key: 'ccqual', name: 'Challenger Cup Qualifiers', short: 'Challenger Cup Qualifiers', every: 'Not used in volleyball', qual: true },
+];
+const TITLE_TYPES = ['olympics', 'worldcup', 'nationsleague', 'vwc', 'gcc', 'confed', 'challenger'];
+
+/** Ranking position at every release (snapshot). */
+export function rankAt(snap, code) {
+  return Object.keys(snap.points).sort((a, b) => snap.points[b] - snap.points[a]).indexOf(code) + 1 || null;
+}
+
+export function rankStats(league, code) {
+  let hi = null, lo = null;
+  for (const h of league.rankHistory) {
+    const r = rankAt(h, code);
+    if (!r) continue;
+    if (!hi || r < hi.rank) hi = { rank: r, label: h.label };
+    if (!lo || r > lo.rank) lo = { rank: r, label: h.label };
+  }
+  return { hi, lo };
+}
+
+/** Releases spent at No. 1, per nation. */
+export function weeksAtTop(league) {
+  const out = {};
+  for (const h of league.rankHistory) {
+    const top = Object.keys(h.points).sort((a, b) => h.points[b] - h.points[a])[0];
+    out[top] = (out[top] || 0) + 1;
+  }
+  return out;
+}
+
+export function form(league, code, n = 10) {
+  return playedGames(league, (c, m) => m.away === code || m.home === code).slice(-n).map(g => ({ ...g, ...teamView(g.match, code) }));
+}
+
+/** Every edition a nation entered, by competition family. */
+export function tournamentRecord(league, code) {
+  const out = {};
+  for (const f of FAMILIES) out[f.key] = [];
+  for (const c of league.competitions) {
+    if (c.type === 'friendly' || !c.entrants.includes(code) || c.status === 'scheduled') continue;
+    const games = playedGames(league, (cc, m) => cc === c && (m.away === code || m.home === code));
+    const r = record(games, code);
+    out[c.type].push({ comp: c, ...r, finish: c.status === 'done' ? finishText(c, code) : 'In progress', place: c.placements.indexOf(code) });
+  }
+  return out;
+}
+
+/** Current holder of each title (confed titles per confederation). */
+export function titleHolders(league) {
+  const out = [];
+  for (const f of FAMILIES.filter(x => !x.qual)) {
+    if (f.key === 'confed') {
+      for (const cf of league.confeds) {
+        const c = league.competitions.filter(x => x.type === 'confed' && x.confed === cf.id && x.status === 'done').pop();
+        out.push({ family: f, confed: cf, comp: c || null });
+      }
+    } else {
+      const c = league.competitions.filter(x => x.type === f.key && x.status === 'done').pop();
+      out.push({ family: f, comp: c || null });
+    }
+  }
+  return out;
+}
+
+/** World Cup / Olympic appearances. */
+export function appearances(league) {
+  const out = {};
+  for (const c of league.competitions) {
+    if (c.type !== 'worldcup' && c.type !== 'olympics') continue;
+    for (const code of c.entrants) {
+      out[code] = out[code] || { code, worldcup: 0, olympics: 0 };
+      out[code][c.type]++;
+    }
+  }
+  return Object.values(out);
+}

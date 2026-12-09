@@ -81,6 +81,7 @@ export const VB_NATIONS = [
   ['INA', 'Indonesia', 'AS', '1990:52 2024:56', '1990:46 2024:52', { city: 'Jakarta' }],
   ['HKG', 'Hong Kong', 'AS', '1990:44', '1990:48'],
   ['KSA', 'Saudi Arabia', 'AS', '1990:50', '1990:28'],
+  ['UAE', 'United Arab Emirates', 'AS', '1990:46', '1990:26'],
   ['BRN', 'Bahrain', 'AS', '1990:50', '1990:28'],
   ['UZB', 'Uzbekistan', 'AS', '1993:50', '1993:48', { from: 1993 }],
 

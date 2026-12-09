@@ -5,6 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
+import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
 
 const END = +(process.env.END || 2032);
 let checks = 0;
@@ -39,9 +40,30 @@ for (const gender of ['men', 'women']) {
     ok(has('worldcup') === isWorldChampYear(y), `${gender} ${y}: World Championship only in its years`);
     ok(has('olympics') === isOlympicYear(y), `${gender} ${y}: Olympics only in its years`);
     ok(has('confed') === isConfedYear(y), `${gender} ${y}: continental championships only in their years`);
-    ok(has('nationsleague') === (gender === 'men' || y >= 1993), `${gender} ${y}: yearly league`);
+    ok(has('nationsleague') === !!annualLeague(gender, y), `${gender} ${y}: yearly league`);
     ok(has('vwc') === (y >= 1991 && y <= 2019 && y % 4 === 3), `${gender} ${y}: World Cup 1991–2019`);
-    ok(has('challenger') === (y >= 2018), `${gender} ${y}: Challenger Cup from 2018`);
+    ok(has('challenger') === !!(y <= COPY_UNTIL && challengerCup(gender, y)), `${gender} ${y}: Challenger Cup in its real years`);
+    if (y <= COPY_UNTIL) {
+      // Real field sizes and hosts.
+      const al = annualLeague(gender, y);
+      if (al) for (const d of al.divisions) {
+        const c = comps.find(x => x.id === (d.div === 1 ? `${y}-NL` : `${y}-NL${d.div}`));
+        ok(c && c.entrants.length === d.size, `${gender} ${y}: ${al.short} group ${d.div} has ${d.size} teams (${c?.entrants.length})`);
+      }
+      for (const cf of ['EU', 'AS', 'NC', 'SA', 'AF']) {
+        const spec = continental(gender, cf, y);
+        const c = comps.find(x => x.id === `${y}-CF-${cf}`);
+        ok(!!spec === !!c, `${gender} ${y} ${cf}: continental championship held as in reality`);
+        if (spec && c) {
+          ok(c.entrants.length === Math.min(spec.size, Object.values(L.nations).filter(n => n.confed === cf && !n.defunct && !n.suspended).length) || cf === 'EU', `${gender} ${y} ${cf}: ${spec.size} teams (${c.entrants.length})`);
+          if (spec.host && L.nations[spec.host] && !L.nations[spec.host].suspended) ok(c.host === spec.host, `${gender} ${y} ${cf}: hosted by ${spec.host} (${c.host})`);
+        }
+      }
+      const wcs = worldChamp(gender, y);
+      if (wcs) ok(comps.find(c => c.type === 'worldcup').host === wcs.host, `${gender} ${y}: World Championship host ${wcs.host}`);
+      const ogs = olympics(y);
+      if (ogs) ok(comps.find(c => c.type === 'olympics').host === ogs.host, `${y}: Olympic host ${ogs.host}`);
+    }
     for (const c of comps) {
       for (const code of c.entrants) {
         const n = L.nations[code];
@@ -60,9 +82,11 @@ for (const gender of ['men', 'women']) {
     }
     const wc = comps.find(c => c.type === 'worldcup');
     if (wc) ok(wc.entrants.length === (y >= 2025 ? 32 : y <= 1994 || (gender === 'women' && y <= 1998) ? 16 : 24), `${gender} ${y}: World Championship size ${wc.entrants.length}`);
+    if (wc && y <= COPY_UNTIL) ok(!!wc.format.stages, `${y}: World Championship uses its real format`);
     const og = comps.find(c => c.type === 'olympics');
     if (og) ok(og.entrants.length === 12, `${gender} ${y}: 12 Olympic teams`);
     if (y === 2022 || y === 2025) ok(!comps.some(c => c.entrants.includes('RUS')), `${y}: Russia suspended`);
+    if (y === 2020) ok(!has('nationsleague') && !has('olympics'), '2020: no VNL, Olympics moved to 2021');
     advanceYear(L);
   }
   ok(L.nations.RUS && L.nations.SRB && L.nations.CZE, 'successors exist');

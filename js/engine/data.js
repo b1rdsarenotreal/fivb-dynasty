@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209150938';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209150938';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209154158';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209154158';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -105,7 +105,7 @@ export const DEFAULT_HOSTS = {};
 export const DEFAULT_SETTINGS = {
   startYear: 1990,
   historyBlend: 0.7, // how strongly ratings follow the real-history curves each off-season (0 = not at all, 1 = exactly)
-  historyUntil: 2026, // the curves stop here; after it the simulation decides
+  historyUntil: 2025, // the curves stop here; after it the simulation decides
   followEra: true, // apply the real field sizes and qualifying routes each season up to historyUntil
   askHosts: false, // continental hosts are chosen by the federation (turn on in the Office to choose them yourself)
   cups: false, // Confederation Cups (a WFF invention) are off in volleyball
@@ -155,6 +155,9 @@ export const DEFAULT_SETTINGS = {
     confedcup: { group: 8, ko: 8 },
     lcq: { group: 25, ko: 30 },
     vwc: { group: 35, ko: 35 },
+    wcq: { group: 12, ko: 12 },
+    coqt: { group: 20, ko: 25 },
+    nlgroup: { group: 8, ko: 10 },
     gcc: { group: 30, ko: 30 },
   },
   // Bonus points by final placement (index 0 = champion)
@@ -170,6 +173,9 @@ export const DEFAULT_SETTINGS = {
     confedcup: [],
     lcq: [],
     vwc: [45, 35, 25, 15, 8, 8],
+    wcq: [],
+    coqt: [],
+    nlgroup: [10, 5],
     gcc: [35, 25, 18, 10, 5, 5],
   },
   managed: [], // nations whose games stop bulk-sims for manual entry

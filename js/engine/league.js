@@ -1,13 +1,14 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209150938';
-import { normal, pick, shuffle, hashStr } from './rng.js?v=20261209150938';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209150938';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan } from './tournament.js?v=20261209150938';
-import { simulateGame } from './sim.js?v=20261209150938';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209150938';
-import { WORLD } from '../world.js?v=20261209150938';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209150938';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209154158';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209154158';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209154158';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged } from './tournament.js?v=20261209154158';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209154158';
+import { simulateGame } from './sim.js?v=20261209154158';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209154158';
+import { WORLD } from '../world.js?v=20261209154158';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209154158';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -96,6 +97,7 @@ export function createLeague(seed = Date.now() % 2147483647, gender = 'men') {
     nations: {},
     competitions: [],
     nationsLeagueCore: [],
+    nlDivs: {},
     rankHistory: [],
     log: [],
     qualificationNotes: {},
@@ -110,7 +112,6 @@ export function createLeague(seed = Date.now() % 2147483647, gender = 'men') {
   computeCoefficients(league);
   for (const n of Object.values(league.nations)) { fitSeed(league, n); refreshPoints(league, n); }
   snapshotRankings(league, `${y} start`);
-  league.nationsLeagueCore = rankingTable(league).slice(0, league.settings.nationsLeagueSize).map(n => n.code);
   generateYear(league);
   return league;
 }
@@ -262,6 +263,7 @@ export function majorOpen(league, key) {
 
 /** Apply changed hosts or tournament sizes to a World Cup / Olympics that hasn't started: new field and format. */
 export function refreshMajors(league) {
+  if (league.year <= COPY_UNTIL) return 0; // real editions keep their real field and format
   let n = 0;
   for (const key of majorKeys(league.year, 1)) {
     const c = majorComp(league, key);
@@ -324,6 +326,116 @@ function qualFormat(n, places) {
   return { groups, koSize: 0, thirdPlace: false };
 }
 
+/** A format object for a staged (real) event. */
+export function stagedFormat(stages, n) {
+  const s0 = stages[0];
+  const koSt = stages.find(x => x.type === 'ko');
+  let ko = 0;
+  if (koSt) {
+    const prev = stages[stages.indexOf(koSt) - 1];
+    const per = prev?.pools || 1;
+    ko = koSt.from.reduce((a, f) => a + (f.fill || (f.top ? f.top * per : f.pos ? per : f.best ? f.best.n : f.winners ? per : f.host ? 0 : 0)), 0);
+    if (koSt.from.some(f => f.fill)) ko = Math.max(...koSt.from.map(f => f.fill || 0));
+    ko = 2 ** Math.ceil(Math.log2(Math.max(2, Math.min(ko || 4, n))));
+  }
+  return { groups: s0.type === 'weeks' ? 1 : s0.pools || 1, pools: s0.type === 'weeks', koSize: ko, thirdPlace: true, stages: JSON.parse(JSON.stringify(stages)) };
+}
+
+const ACTIVE = (league, c) => league.nations[c] && !league.nations[c].defunct && !league.nations[c].suspended;
+
+/**
+ * Who plays in each division of the yearly league this season. Membership carries over
+ * from last season (with the moves made at the end of it); new or bigger divisions are
+ * filled from the world ranking, smaller ones drop their lowest finishers.
+ */
+function annualMembers(league, al, table) {
+  const prev = league.nlDivs || {};
+  const used = new Set();
+  const out = {};
+  const lastPlace = {};
+  const y = league.year;
+  for (const c of league.competitions.filter(x => x.year === y - 1 && (x.type === 'nationsleague' || x.type === 'nlgroup'))) c.placements.forEach((code, i) => (lastPlace[code] = (c.division || 1) * 100 + i));
+  for (const d of al.divisions) {
+    let m = liveCodes(league, prev[d.div] || []).filter(c => !used.has(c));
+    if (m.length > d.size) {
+      m.sort((a, b) => (lastPlace[a] ?? 999) - (lastPlace[b] ?? 999) || league.nations[b].points - league.nations[a].points);
+      m = m.slice(0, d.size);
+    }
+    for (const c of table) { if (m.length >= d.size) break; if (!m.includes(c) && !used.has(c) && !al.divisions.some(x => x.div < d.div && (out[x.div] || []).includes(c))) m.push(c); }
+    m.forEach(c => used.add(c));
+    out[d.div] = m;
+  }
+  // Lower divisions can't hold teams that moved up.
+  return out;
+}
+
+function buildAnnual(league, al, y, table) {
+  const divs = annualMembers(league, al, table);
+  league.nlDivs = divs;
+  league.nationsLeagueCore = divs[1].slice();
+  if (al.rule === 'challenger' && (!league.vnlCore || !league.vnlCore.length)) league.vnlCore = divs[1].slice().sort((a, b) => league.nations[b].points - league.nations[a].points).slice(0, al.core || 12);
+  if (al.rule !== 'challenger') league.vnlCore = al.rule === 'ranking' ? [] : league.vnlCore || [];
+  const comps = [];
+  for (const d of al.divisions) {
+    const members = divs[d.div];
+    if (members.length < 3) continue;
+    const id = d.div === 1 ? `${y}-NL` : `${y}-NL${d.div}`;
+    const finalsHost = d.finalsHost && members.includes(d.finalsHost) ? d.finalsHost : !d.finalsHost ? pick(league, members.slice().sort((a, b) => league.nations[b].points - league.nations[a].points).slice(0, Math.min(4, members.length))) : null;
+    const c = makeCompetition({
+      id, type: d.div === 1 ? 'nationsleague' : 'nlgroup', name: `${y} ${al.name}${al.divisions.length > 1 ? ` · Group ${d.div}` : ''}`, short: d.div === 1 ? al.short : `${al.short} G${d.div}`, year: y,
+      start: al.start, entrants: members, format: stagedFormat(d.stages, members.length),
+    });
+    if (d.bubble) { c.host = d.bubble[0]; c.city = d.bubble[1]; }
+    c.division = d.div;
+    c.finalsHost = finalsHost;
+    c.finalsCity = d.finalsCity && (finalsHost === d.finalsHost || !finalsHost) ? d.finalsCity : finalsHost ? league.nations[finalsHost].city : d.finalsCity;
+    if (!finalsHost && d.finalsHost && league.nations[d.finalsHost]) c.finalsVenueCode = d.finalsHost;
+    comps.push(c);
+  }
+  return comps;
+}
+
+/** One qualifying tournament per confederation for the next World Championship (pool winners qualify). */
+function buildWcq(league, y, spec, key) {
+  const out = [];
+  const starts = windowStarts(league, y, 'wcq', league.confeds.map(c => c.id));
+  for (const cf of league.confeds) {
+    const slots = spec.slots[cf.id] || 0;
+    if (!slots) continue;
+    const members = rankingTable(league, cf.id).map(n => n.code);
+    if (members.length <= slots + 2) continue; // everyone (or nearly) goes: no qualifier, ranking decides
+    const size = Math.min(members.length, slots * 4);
+    const groups = Math.max(1, Math.min(slots, Math.floor(size / 3)));
+    const q = makeCompetition({
+      id: `${y}-WCQ-${cf.id}`, type: 'wcq', name: `${y} ${cf.short} World Championship Qualification`, short: `${cf.short} WCh Qualifiers`, year: y,
+      confed: cf.id, start: starts[cf.id], entrants: [], lazy: 'wcq', places: slots, qualifiesFor: key,
+      format: { groups, koSize: 0, thirdPlace: false, groupHosts: true },
+    });
+    q.fieldSize = size;
+    out.push(q);
+  }
+  return out;
+}
+
+/** Continental Olympic qualifiers (one place each), early in the Olympic year. */
+function buildCoqt(league, y, key) {
+  const out = [];
+  const sizes = { EU: 8, AS: 8, NC: 6, SA: 4, AF: 6 };
+  for (const cf of league.confeds) {
+    const members = rankingTable(league, cf.id).length;
+    const size = Math.min(sizes[cf.id] || 6, members);
+    if (size < 2) continue;
+    const format = size >= 8 ? stagedFormat([{ type: 'pools', pools: 2, legs: 1, venue: 'host' }, { type: 'ko', from: [{ top: 2 }], third: false }], size) : { groups: 1, koSize: 0, thirdPlace: false };
+    const q = makeCompetition({
+      id: `${y}-COQT-${cf.id}`, type: 'coqt', name: `${y} ${cf.short} Olympic Qualification Tournament`, short: `${cf.short} Olympic Qualifier`, year: y,
+      confed: cf.id, start: EVENT_DAYS.coqt + (cf.id === 'EU' ? 0 : 2), entrants: [], lazy: 'coqt', places: 1, qualifiesFor: key, format,
+    });
+    q.fieldSize = size;
+    out.push(q);
+  }
+  return out;
+}
+
 export function generateYear(league) {
   const y = league.year;
   const s = league.settings;
@@ -335,50 +447,32 @@ export function generateYear(league) {
   computeCoefficients(league);
   refreshAllPoints(league);
 
-  // The yearly league (World League / Grand Prix, then the VNL): pool weeks around the world, then the Finals.
+  // The yearly league (World League / Grand Prix, then the VNL), with its lower groups in 2014-2017.
   const al = annualLeague(g, y);
-  if (al) {
-    let core = league.nationsLeagueCore.filter(c => league.nations[c] && table.includes(c));
-    if (!al.promotion || !core.length) core = table.slice(0, s.nationsLeagueSize);
-    for (const c of table) { if (core.length >= s.nationsLeagueSize) break; if (!core.includes(c)) core.push(c); }
-    core = core.slice(0, s.nationsLeagueSize);
-    league.nationsLeagueCore = core;
-    const pools = core.length >= 8 ? 2 : 1;
-    const hostOrder = shuffle(league, core);
-    const poolHosts = [0, 1, 2].map(w => Array.from({ length: pools }, (_, p) => hostOrder[(w * pools + p) % hostOrder.length]));
-    const finalsHost = pick(league, core.slice(0, Math.min(8, core.length)));
-    const nl = makeCompetition({
-      id: `${y}-NL`, type: 'nationsleague', name: `${y} ${al.name}`, short: al.short, year: y,
-      start: EVENT_DAYS.nationsleague, entrants: core, poolHosts,
-      format: { pools: true, groups: 1, koSize: core.length >= 12 ? 8 : core.length >= 10 ? 6 : 4, thirdPlace: true, hostInKO: true, koStartOffset: poolWeekOffsets(core.length).finals },
-    });
-    if (nl.format.koSize === 6) nl.format.koSize = 4;
-    nl.finalsHost = finalsHost;
-    comps.push(nl);
-  }
+  if (al) comps.push(...buildAnnual(league, al, y, table));
 
-  // Challenger Cup (2018 on): the winner is promoted to the VNL.
-  if (isChallengerYear(y) && al?.promotion) {
-    if (s.cups) comps.push(...buildCups(league, y, league.nationsLeagueCore));
-    comps.push(makeCompetition({
+  // Challenger Cup (2018-2024): the winner joins the VNL.
+  const cc = y <= COPY_UNTIL ? challengerCup(g, y) : null;
+  if (cc) {
+    const hostOk = cc.host && ACTIVE(league, cc.host) && !(league.nlDivs?.[1] || []).includes(cc.host);
+    const c = makeCompetition({
       id: `${y}-CC`, type: 'challenger', name: `${y} FIVB Volleyball Challenger Cup`, short: 'Challenger Cup', year: y,
-      host: null, city: null, start: EVENT_DAYS.challenger, entrants: [], direct: [], lazy: 'cc',
-      format: { groups: 0, koSize: s.challengerSize >= 8 ? 8 : 4, thirdPlace: false },
-    }));
+      host: hostOk ? cc.host : null, city: cc.city, start: cc.start, entrants: [], direct: [], lazy: 'cc',
+      format: cc.format.stages ? { ...stagedFormat(cc.format.stages, cc.size) } : cc.format,
+    });
+    c.fieldSize = cc.size;
+    c.realCity = cc.city;
+    comps.push(c);
   }
 
-  // Continental championships, and the Olympic Qualification Tournament after them.
+  // Continental championships.
   if (isConfedYear(y)) {
     const target = majorKey(y + 1);
     if (target) hostFor(league, target);
     const starts = windowStarts(league, y, 'confed', league.confeds.map(cf => cf.id));
     for (const cf of league.confeds) comps.push(...buildConfedChampionship(league, cf, y, table, target, 0, starts[cf.id]));
-    if (target?.startsWith('OG')) {
-      const lcq = buildLcq(league, y, target);
-      if (lcq) comps.push(lcq);
-    }
   }
-  // Qualifiers for next year's continental championships.
+  // Qualifiers for next year's championships (where the field is smaller than the confederation).
   if (isConfedYear(y + 1)) {
     for (const cf of league.confeds) {
       const q = buildConfedQual(league, cf, y, table);
@@ -387,35 +481,71 @@ export function generateYear(league) {
   }
 
   // World Championship and Olympics.
-  for (const [isWC, on] of [[true, isWorldCupYear(y)], [false, isOlympicYear(y)]]) {
-    if (!on) continue;
+  for (const isWC of [true, false]) {
+    if (isWC ? !isWorldCupYear(y) : !isOlympicYear(y)) continue;
     const key = isWC ? `WC${y}` : `OG${y}`;
+    const spec = majorSpec(league, key);
     const host = hostFor(league, key);
     const entrants = qualifyFor(league, key, host);
     comps.push(makeCompetition({
       id: `${y}-${isWC ? 'WC' : 'OG'}`, type: isWC ? 'worldcup' : 'olympics', name: majorName(isWC ? 'worldcup' : 'olympics', g, y),
       short: isWC ? 'World Championship' : 'Olympics', year: y, host, city: hostCity(league, key, host), start: isWC ? EVENT_DAYS.worldcup : EVENT_DAYS.olympics,
-      entrants, format: majorFormatFor(key, entrants.length),
+      entrants, format: spec?.stages && entrants.length === spec.size ? stagedFormat(spec.stages, entrants.length) : majorFormatFor(key, entrants.length),
     }));
   }
 
   // FIVB World Cup (Japan, the autumn before an Olympics) and World Grand Champions Cup (Japan, the year after).
   if (isVolleyWorldCupYear(y) && league.nations.JPN) {
-    const places = s.olympicFeeder?.from === 'vwc' ? +s.olympicFeeder.places || 0 : 0;
+    const og = olympics(nextOlympics(y + 1));
+    const places = og?.feeder?.from === 'vwc' && og.feeder.year === y ? og.feeder.places : 0;
     comps.push(makeCompetition({
       id: `${y}-VWC`, type: 'vwc', name: majorName('vwc', g, y), short: 'World Cup', year: y, host: 'JPN', city: league.nations.JPN.city,
-      start: EVENT_DAYS.vwc, entrants: [], lazy: 'vwc', places, qualifiesFor: places ? majorKey(y + 1) : null,
-      format: { groups: 1, koSize: 0, thirdPlace: false },
+      start: EVENT_DAYS.vwc, entrants: [], lazy: 'vwc', places, qualifiesFor: places ? `OG${nextOlympics(y + 1)}` : null,
+      format: stagedFormat(worldCupStages(), 12),
     }));
   }
   if (isGrandChampionsYear(y) && league.nations.JPN) {
     comps.push(makeCompetition({
       id: `${y}-GCC`, type: 'gcc', name: majorName('gcc', g, y), short: 'Grand Champions Cup', year: y, host: 'JPN', city: league.nations.JPN.city,
-      start: EVENT_DAYS.gcc, entrants: [], lazy: 'gcc', format: { groups: 1, koSize: 0, thirdPlace: false },
+      start: EVENT_DAYS.gcc, entrants: [], lazy: 'gcc', format: stagedFormat(grandChampionsStages(), 6),
     }));
+  }
+
+  // World Championship qualifying, the year before.
+  if (isWorldCupYear(y + 1)) {
+    const spec = majorSpec(league, `WC${y + 1}`);
+    if (spec?.route === 'wcq') { hostFor(league, `WC${y + 1}`); comps.push(...buildWcq(league, y, spec, `WC${y + 1}`)); }
+  }
+  // Olympic qualifying held this season (continental qualifiers; the world qualification tournament).
+  for (const oy of [y, y + 1, y + 2]) {
+    if (!isOlympicYear(oy) || oy > COPY_UNTIL) continue;
+    const og = olympics(oy);
+    const key = `OG${oy}`;
+    if (og.confed?.from === 'coqt' && og.confed.year === y) { hostFor(league, key); comps.push(...buildCoqt(league, y, key)); }
+    if (og.wqt && og.wqt.year === y) {
+      hostFor(league, key);
+      const lcq = buildLcq(league, y, key);
+      if (lcq) { lcq.start = og.wqt.day; comps.push(lcq); }
+    }
   }
   league.competitions.push(...comps);
   return comps;
+}
+
+/** The real (or, after COPY_UNTIL, your) rules for a World Championship / Olympics. */
+export function majorSpec(league, key) {
+  const y = +key.slice(2);
+  const s = league.settings;
+  if (key.startsWith('WC')) {
+    const spec = worldChamp(league.gender, y);
+    if (!spec) return null;
+    if (y > COPY_UNTIL) return { ...spec, size: s.worldCupSize || spec.size, slots: s.worldCupSlots || spec.slots, stages: (s.worldCupSize || spec.size) === spec.size ? spec.stages : null, host: null };
+    return spec;
+  }
+  const spec = olympics(y);
+  if (!spec) return null;
+  if (y > COPY_UNTIL) return { ...spec, size: s.olympicsSize || 12, feeder: s.olympicFeeder?.from ? { from: s.olympicFeeder.from, year: y - 1, places: +s.olympicFeeder.places || 0 } : null, ranking: +s.olympicRanking || 0, stages: (s.olympicsSize || 12) === 12 ? spec.stages : null };
+  return spec;
 }
 
 /** A confederation's qualifying rules (championship size, automatic places, format). */
@@ -449,10 +579,10 @@ export function confedQualPlan(league, cfId, members) {
  * qualifiers; when there were none (the first edition, or rules changed since),
  * a same-year qualifying round is played in the spring if the rules need one.
  */
-export function buildConfedChampionship(league, cf, y, table = rankingTable(league).map(n => n.code), target = majorKey(y + 1), fromDay = 0, champStart = null) {
+export function buildConfedChampionship(league, cf, y, table = rankingTable(league).map(n => n.code), target = majorKey(y + 1), fromDay = 0, champStart = null, spec = continental(league.gender, cf.id, y)) {
   champStart ??= windowStarts(league, y, 'confed', league.confeds.map(c => c.id))[cf.id];
   const members = table.filter(c => league.nations[c].confed === cf.id);
-  if (members.length < 4) return [];
+  if (members.length < 4 || (['EU', 'AS', 'NC', 'SA', 'AF'].includes(cf.id) && !spec)) return [];
   const out = [];
   const prior = league.competitions.find(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done');
   let entrants;
@@ -462,9 +592,13 @@ export function buildConfedChampionship(league, cf, y, table = rankingTable(leag
     size = prior.direct.length + prior.qualified.length;
     entrants = liveCodes(league, [...prior.direct, ...prior.qualified]).filter(c => league.nations[c]?.confed === cf.id);
     for (const c of members) { if (entrants.length >= size) break; if (!entrants.includes(c)) entrants.push(c); }
+  } else if (spec && cf.id !== 'EU') {
+    // Open championships: the real number of teams (as many as the confederation has).
+    size = Math.min(spec.size, members.length);
+    entrants = members.slice(0, size);
   } else {
     const plan = confedQualPlan(league, cf.id, members.length);
-    size = plan.size;
+    size = spec ? Math.min(spec.size, members.length) : plan.size;
     const start = Math.max(windowStarts(league, y, 'confedqualSameYear', league.confeds.map(c => c.id))[cf.id], fromDay);
     const lead = QUAL_LEAD + (plan.format === 'playoffs' ? 8 : 0); // playoffs add a travel break and up to 2 days
     const q = plan.places && start <= champStart - lead ? buildConfedQual(league, cf, y, table, { sameYear: true, start }) : null;
@@ -474,14 +608,19 @@ export function buildConfedChampionship(league, cf, y, table = rankingTable(leag
       lazy = 'cf';
     } else entrants = members.slice(0, Math.min(size, members.length));
   }
+  // The real host plays (it qualifies automatically).
+  const realHost = spec?.host && members.includes(spec.host) ? spec.host : null;
+  if (realHost && !lazy && !entrants.includes(realHost)) entrants = [realHost, ...entrants].slice(0, Math.max(size, 1));
+  if (realHost) { league.confedHosts ||= {}; league.confedHosts[`${cf.id}${y}`] ||= realHost; }
   // The host you picked; otherwise one of the leading entrants (or, with no automatic
   // places, named once the qualifiers have set the field).
   const chosen = confedHost(league, cf.id, y);
   if (chosen && !prior && !lazy && members.includes(chosen) && !entrants.includes(chosen)) entrants = [chosen, ...entrants].slice(0, Math.max(size, 1));
-  const host = chosen && entrants.includes(chosen) ? chosen : entrants.length ? pick(league, entrants.slice(0, Math.min(8, entrants.length))) : null;
+  const host = realHost && (entrants.includes(realHost) || lazy) ? realHost : chosen && entrants.includes(chosen) ? chosen : entrants.length ? pick(league, entrants.slice(0, Math.min(8, entrants.length))) : null;
+  const city = host && host === spec?.host && spec.city ? spec.city : host ? league.nations[host].city : spec?.city || null;
   const champ = makeCompetition({
     id: `${y}-CF-${cf.id}`, type: 'confed', name: `${y} ${genderWord(league.gender)} ${cf.champ || cf.short + ' Championship'}`, short: cf.champShort || `${cf.short} Championship`, year: y,
-    confed: cf.id, host, city: host ? league.nations[host].city : null, start: champStart, entrants, format: confedFormat(size), qualifiesFor: target,
+    confed: cf.id, host, city, start: champStart, entrants, format: spec?.stages ? stagedFormat(spec.stages, size) : confedFormat(size), qualifiesFor: target,
     lazy, direct: lazy ? entrants.slice() : null,
   });
   champ.fieldSize = size;
@@ -651,23 +790,27 @@ export function spreadIntoWindows(league) {
   return moved;
 }
 
-/** How many nations each confederation sends to the Last-Chance Qualifier for a World Cup / Olympics. */
+/** How many teams each confederation sends to the Olympic qualification tournament. */
 export function lcqEntries(league, key) {
-  const src = (key.startsWith('WC') ? league.settings.lcqWorldCup : league.settings.lcqOlympic) || {};
+  const src = league.settings.lcqOlympic || {};
   const out = {};
   for (const cf of league.confeds) out[cf.id] = Math.max(0, +(src[cf.id] ?? 2) || 0);
   return out;
 }
 
-/** Field size and format of a Last-Chance Qualifier. */
+/** Field size and format of an Olympic qualification tournament. */
 export function lcqPlan(league, key) {
   const places = lcqPlaces(league, key);
+  const og = majorSpec(league, key);
   const per = lcqEntries(league, key);
-  if (places >= 4) return { places, per, size: places * 4, format: { groups: places, koSize: 0, thirdPlace: false, groupHosts: true } }; // pools of four, winners qualify
+  if (og?.wqt) {
+    const pools = og.wqt.pools || places;
+    const poolSize = og.wqt.poolSize || 4;
+    return { places, per, size: pools * poolSize, format: { groups: pools, koSize: 0, thirdPlace: false, groupHosts: true } };
+  }
+  if (places >= 3) return { places, per, size: places * 4, format: { groups: places, koSize: 0, thirdPlace: false, groupHosts: true } };
   const size = Math.max(places + 1, 4, Object.values(per).reduce((a, b) => a + b, 0));
-  const format = size <= 5 ? { groups: 1, koSize: 0, thirdPlace: false }
-    : size <= 12 ? { groups: 2, koSize: 4, thirdPlace: places >= 3 }
-    : { groups: 4, koSize: 8, thirdPlace: places >= 3 };
+  const format = size <= 5 ? { groups: 1, koSize: 0, thirdPlace: false } : size <= 12 ? { groups: 2, koSize: 4, thirdPlace: places >= 3 } : { groups: 4, koSize: 8, thirdPlace: places >= 3 };
   return { places, per, size, format };
 }
 
@@ -675,7 +818,7 @@ function buildLcq(league, y, target) {
   const plan = lcqPlan(league, target);
   if (!plan.places) return null;
   const lcq = makeCompetition({
-    id: `${y}-LCQ`, type: 'lcq', name: `${y} ${target.startsWith('WC') ? 'World Championship' : 'Olympic'} Qualification Tournament`,
+    id: `${y}-LCQ`, type: 'lcq', name: `${y} Olympic Qualification Tournament${+target.slice(2) !== y ? ` · ${target.slice(2) === '2021' ? 'Tokyo 2020' : target.slice(2)}` : ''}`,
     short: 'Olympic Qualification', year: y, start: QUAL_DAYS.lcq, entrants: [], lazy: 'lcq', places: plan.places, qualifiesFor: target,
     format: plan.format,
   });
@@ -683,79 +826,83 @@ function buildLcq(league, y, target) {
   return lcq;
 }
 
-/** Apply changed qualification places / LCQ entries to this year's Last-Chance Qualifier if it hasn't been drawn. */
+/** Changed Olympic qualifying settings only apply after the real history ends. */
 export function refreshLcq(league) {
-  const y = league.year;
-  if (!isConfedYear(y)) return false;
-  const target = majorKey(y + 1);
-  if (!target?.startsWith('OG')) return false;
-  const old = league.competitions.find(c => c.id === `${y}-LCQ`);
-  if (old && (old.status !== 'scheduled' || old.matches.length || old.draw?.revealed)) return false;
-  if (old) league.competitions.splice(league.competitions.indexOf(old), 1);
-  const lcq = buildLcq(league, y, target);
-  if (lcq) league.competitions.push(lcq);
-  return true;
+  if (league.year <= COPY_UNTIL) return false;
+  return false;
 }
 
-/** World Cup / Olympic places not handed to a confederation or the host. */
+/** Olympic places decided by the qualification tournament. */
 export function lcqPlaces(league, key) {
-  const isWC = key.startsWith('WC');
-  const size = isWC ? league.settings.worldCupSize : league.settings.olympicsSize;
-  if (isWC) return 0; // the World Championship fills its last places by ranking
-  const slots = league.settings.olympicSlots;
-  const total = league.confeds.reduce((a, cf) => a + (+slots[cf.id] || 0), 0);
-  const feeder = league.settings.olympicFeeder?.from ? +league.settings.olympicFeeder.places || 0 : 0;
-  return Math.max(0, size - 1 - total - feeder - (+league.settings.olympicRanking || 0));
+  if (key.startsWith('WC')) return 0;
+  const og = majorSpec(league, key);
+  return og?.wqt?.places || 0;
 }
 
 /** The event whose top finishers go to an Olympics (World Cup, later the World Championship), if any. */
 export function olympicFeeder(league, key) {
-  const f = league.settings.olympicFeeder;
-  if (!key.startsWith('OG') || !f?.from || !(+f.places)) return null;
-  const y = +key.slice(2);
-  const id = f.from === 'vwc' ? `${y - 1}-VWC` : `${y - 1}-WC`;
-  return { id, places: +f.places, comp: league.competitions.find(c => c.id === id) || null, label: f.from === 'vwc' ? 'World Cup' : 'World Championship' };
+  const og = majorSpec(league, key);
+  const f = og?.feeder;
+  if (!key.startsWith('OG') || !f?.from || !f.places) return null;
+  const id = f.from === 'vwc' ? `${f.year}-VWC` : `${f.year}-WC`;
+  return { id, places: f.places, comp: league.competitions.find(c => c.id === id) || null, label: f.from === 'vwc' ? 'World Cup' : 'World Championship' };
 }
 
-/** Host plus each confederation's places for a World Cup / Olympics (champs of the year before, else ranking). */
-export function confedQualifiers(league, key, host) {
+/** Continental places at a World Championship / Olympics (by confederation). */
+export function majorSlots(league, key) {
+  const spec = majorSpec(league, key);
+  if (!spec) return {};
+  if (key.startsWith('WC')) return spec.slots || {};
+  return Object.fromEntries(league.confeds.map(cf => [cf.id, spec.confed ? 1 : 0]));
+}
+
+/** Host, holders and continental places for a World Championship / Olympics, by the real routes. */
+export function confedQualifiers(league, key, host, { decidedOnly = false } = {}) {
   const isWC = key.startsWith('WC');
-  const slots = isWC ? league.settings.worldCupSlots : league.settings.olympicSlots;
+  const spec = majorSpec(league, key);
   const year = +key.slice(2);
   const qualified = [];
   const notes = {};
-  if (host) {
-    qualified.push(host);
-    notes[host] = 'Host';
-  }
-  // The reigning world champion.
-  if (isWC && league.settings.worldCupDefending !== false) {
+  const ok = c => league.nations[c] && !league.nations[c].suspended && !league.nations[c].defunct && !qualified.includes(c);
+  if (host) { qualified.push(host); notes[host] = 'Host'; }
+  if (isWC && spec?.defending !== false && league.settings.worldCupDefending !== false) {
     const last = league.competitions.filter(c => c.type === 'worldcup' && c.status === 'done' && c.year < year).sort((a, b) => b.year - a.year)[0];
-    const champ = last?.placements[0];
-    if (champ && !qualified.includes(champ) && league.nations[champ] && !league.nations[champ].defunct && !league.nations[champ].suspended) { qualified.push(champ); notes[champ] = `${last.year} world champion`; }
+    const champ = last && liveCodes(league, [last.placements[0]])[0];
+    if (champ && ok(champ)) { qualified.push(champ); notes[champ] = `${last.year} world champion`; }
   }
-  // Top finishers of the event that feeds the Olympics.
   const feeder = olympicFeeder(league, key);
   if (feeder?.comp?.status === 'done') {
     let taken = 0;
-    for (const code of feeder.comp.placements) {
+    for (const code of liveCodes(league, feeder.comp.placements)) {
       if (taken >= feeder.places) break;
-      if (qualified.includes(code) || !league.nations[code] || league.nations[code].suspended || league.nations[code].defunct) continue;
+      if (!ok(code)) continue;
       qualified.push(code);
       notes[code] = `${feeder.comp.year} ${feeder.label} #${feeder.comp.placements.indexOf(code) + 1}`;
       taken++;
     }
   }
+  const slots = majorSlots(league, key);
   const cy = confedYearBefore(year);
   for (const cf of league.confeds) {
     const n = slots[cf.id] || 0;
     if (!n) continue;
-    const champ = league.competitions.find(c => c.type === 'confed' && c.confed === cf.id && c.year === cy && c.status === 'done');
-    const order = champ ? champ.placements : rankingTable(league, cf.id).map(x => x.code);
     let taken = 0;
+    // Real routes: continental qualifiers (World Championship), continental Olympic qualifiers.
+    const q = league.competitions.find(c => (c.type === 'wcq' || c.type === 'coqt') && c.confed === cf.id && c.qualifiesFor === key && c.status === 'done');
+    if (q) for (const code of liveCodes(league, q.qualified || [])) {
+      if (taken >= n) break;
+      if (!ok(code)) continue;
+      qualified.push(code); notes[code] = q.type === 'wcq' ? `${cf.short} qualifier` : `${cf.short} Olympic qualifier`; taken++;
+    }
+    if (taken >= n) continue;
+    const viaQual = (key.startsWith('WC') && spec?.route === 'wcq') || (!key.startsWith('WC') && spec?.confed?.from === 'coqt');
+    if (decidedOnly && viaQual) continue;
+    const champ = league.competitions.find(c => c.type === 'confed' && c.confed === cf.id && c.year === cy && c.status === 'done');
+    if (decidedOnly && !champ) continue;
+    const order = champ ? liveCodes(league, champ.placements) : rankingTable(league, cf.id).map(x => x.code);
     for (const code of order) {
       if (taken >= n) break;
-      if (qualified.includes(code) || league.nations[code]?.confed !== cf.id || league.nations[code].suspended || league.nations[code].defunct) continue;
+      if (!ok(code) || league.nations[code].confed !== cf.id) continue;
       qualified.push(code);
       notes[code] = champ ? `${confedShort(league, cf.id)} #${champ.placements.indexOf(code) + 1}` : `${confedShort(league, cf.id)} ranking`;
       taken++;
@@ -764,14 +911,13 @@ export function confedQualifiers(league, key, host) {
   return { qualified, notes };
 }
 
-/** Build the field for a World Cup / Olympics. */
+/** Build the field for a World Championship / Olympics. */
 export function qualifyFor(league, key, host) {
-  const isWC = key.startsWith('WC');
-  const size = isWC ? league.settings.worldCupSize : league.settings.olympicsSize;
-  const year = +key.slice(2);
+  const spec = majorSpec(league, key);
+  const size = spec?.size || (key.startsWith('WC') ? league.settings.worldCupSize : league.settings.olympicsSize);
   const { qualified, notes } = confedQualifiers(league, key, host);
   const lcq = league.competitions.find(c => c.type === 'lcq' && c.qualifiesFor === key && c.status === 'done');
-  if (lcq) for (const code of lcq.qualified) {
+  if (lcq) for (const code of liveCodes(league, lcq.qualified)) {
     if (qualified.length >= size || qualified.includes(code)) continue;
     qualified.push(code);
     notes[code] = 'Olympic Qualification Tournament';
@@ -791,22 +937,31 @@ export function qualifyFor(league, key, host) {
 export function resolveEntrants(league, comp) {
   if (!comp.lazy || comp.entrantsResolved) return;
   const y = comp.year;
+  const active = c => league.nations[c] && !league.nations[c].suspended && !league.nations[c].defunct;
   if (comp.lazy === 'cc') {
-    const core = league.nationsLeagueCore;
-    const size = league.settings.challengerSize;
-    const old = league.competitions.filter(c => c.type === 'ccqual' && c.year === y && c.status === 'done').flatMap(c => c.qualified);
-    const cupQ = league.competitions.filter(c => c.type === 'confedcup' && c.year === y && c.division === 0 && c.status === 'done').flatMap(c => c.qualified);
-    const pts = c => league.nations[c].points;
-    const ent = [...(comp.direct || []), ...[...old, ...cupQ.sort((a, b) => pts(b) - pts(a))].filter(c => !(comp.direct || []).includes(c))].slice(0, size);
-    for (const n of rankingTable(league)) {
-      if (ent.length >= league.settings.challengerSize) break;
-      if (!ent.includes(n.code) && !core.includes(n.code)) ent.push(n.code);
-    }
+    // Host, then the best team from each confederation outside the VNL, then the ranking.
+    const vnl = new Set(league.nlDivs?.[1] || league.nationsLeagueCore || []);
+    const size = comp.fieldSize || league.settings.challengerSize;
+    const ent = comp.host && !vnl.has(comp.host) && active(comp.host) ? [comp.host] : [];
+    const out = rankingTable(league).map(n => n.code).filter(c => !vnl.has(c));
+    for (const cf of league.confeds) { const c = out.find(x => league.nations[x].confed === cf.id && !ent.includes(x)); if (c && ent.length < size) ent.push(c); }
+    for (const c of out) { if (ent.length >= size) break; if (!ent.includes(c)) ent.push(c); }
     comp.entrants = ent.slice(0, size);
     if (!comp.host) {
-      comp.host = pick(league, comp.entrants.slice().sort((a, b) => pts(b) - pts(a)).slice(0, 4));
+      comp.host = pick(league, comp.entrants.slice(0, 4));
       comp.city = league.nations[comp.host].city;
     }
+  } else if (comp.lazy === 'wcq' || comp.lazy === 'coqt') {
+    // The confederation's best teams not already through (host, holder, World Cup places).
+    const key = comp.qualifiesFor;
+    const { qualified } = confedQualifiers(league, key, league.hosts[key] || null, { decidedOnly: true });
+    const size = comp.fieldSize || 8;
+    comp.entrants = rankingTable(league, comp.confed).map(n => n.code).filter(c => !qualified.includes(c)).slice(0, size);
+    if (comp.lazy === 'coqt' || comp.format.groups <= 1) {
+      comp.host = comp.entrants[0] || null;
+      comp.city = comp.host ? league.nations[comp.host].city : null;
+    }
+    if (comp.format.groups > 1 && comp.entrants.length < comp.format.groups * 2) comp.format.groups = Math.max(1, Math.floor(comp.entrants.length / 2));
   } else if (comp.lazy === 'cf') {
     const q = league.competitions.find(c => c.id === `${y}-CQ-${comp.confed}` && c.status === 'done');
     const ent = liveCodes(league, [...comp.direct, ...(q ? q.qualified : [])]);
@@ -832,27 +987,14 @@ export function resolveEntrants(league, comp) {
     for (const n of rankingTable(league)) { if (ent.length >= size) break; if (ok(n.code)) ent.push(n.code); }
     comp.entrants = ent.slice(0, size);
   } else if (comp.lazy === 'lcq') {
+    // The best-ranked teams not already qualified.
     const key = comp.qualifiesFor;
-    const host = league.hosts[key];
-    const { qualified } = confedQualifiers(league, key, host);
-    const per = lcqEntries(league, key);
-    const size = comp.fieldSize || Math.max(4, Object.values(per).reduce((a, b) => a + b, 0));
-    const ent = [];
-    const feederComp = olympicFeeder(league, key)?.comp;
-    const out = feederComp?.status === 'done' ? new Set(feederComp.placements.slice(0, olympicFeeder(league, key).places)) : new Set();
-    for (const cf of league.confeds) {
-      const champ = league.competitions.find(c => c.type === 'confed' && c.confed === cf.id && c.year === y && c.status === 'done');
-      const order = champ ? champ.placements : rankingTable(league, cf.id).map(x => x.code);
-      order.filter(c => !qualified.includes(c) && !out.has(c) && league.nations[c] && !league.nations[c].suspended && !league.nations[c].defunct).slice(0, per[cf.id]).forEach(c => ent.push(c));
-    }
-    for (const n of rankingTable(league)) {
-      if (ent.length >= size) break;
-      if (!ent.includes(n.code) && !qualified.includes(n.code) && !out.has(n.code)) ent.push(n.code);
-    }
-    comp.entrants = ent.slice(0, size);
-    const top = comp.entrants.slice().sort((a, b) => league.nations[b].points - league.nations[a].points);
-    comp.host = top[0];
-    comp.city = league.nations[top[0]].city;
+    const { qualified } = confedQualifiers(league, key, league.hosts[key] || null, { decidedOnly: true });
+    const size = comp.fieldSize || 12;
+    comp.entrants = rankingTable(league).map(n => n.code).filter(c => !qualified.includes(c)).slice(0, size);
+    const ent = comp.entrants;
+    comp.host = ent[0];
+    comp.city = league.nations[ent[0]].city;
   }
   comp.entrantsResolved = true;
 }
@@ -930,7 +1072,7 @@ export function nextDay(league, compId = null) {
 /** Whether an event's field can be settled now (earlier events it depends on are finished). */
 export function entrantsReady(league, comp) {
   if (!comp.lazy || comp.entrantsResolved) return true;
-  return !yearCompetitions(league, comp.year).some(c => c !== comp && c.start < comp.start && c.status !== 'done' && (['lcq', 'vwc', 'gcc'].includes(comp.lazy) ? c.type === 'confed' || c.type === 'vwc' : comp.lazy === 'cf' ? c.type === 'confedqual' && c.confed === comp.confed : c.type === 'ccqual' || c.type === 'confedcup'));
+  return !yearCompetitions(league, comp.year).some(c => c !== comp && c.start < comp.start && c.status !== 'done' && (['lcq', 'vwc', 'gcc', 'coqt', 'wcq'].includes(comp.lazy) ? ['confed', 'vwc', 'coqt', 'worldcup'].includes(c.type) : comp.lazy === 'cf' ? c.type === 'confedqual' && c.confed === comp.confed : c.type === 'ccqual' || c.type === 'confedcup'));
 }
 
 /**
@@ -1223,22 +1365,7 @@ export function adoptCups(league) {
 export function advanceYear(league) {
   if (!yearComplete(league)) throw new Error('Finish all competitions first.');
   const y = league.year;
-  const nl = findCompetition(league, `${y}-NL`);
-  const cc = findCompetition(league, `${y}-CC`);
-  let core = league.nationsLeagueCore.slice();
-  if (nl && cc && cc.placements.length && annualLeague(league.gender, y)?.promotion) {
-    const relegated = nl.placements[nl.placements.length - 1];
-    const promoted = cc.placements[0];
-    core = core.filter(c => c !== relegated);
-    core.push(promoted);
-    league.log.unshift({ year: y, day: 366, kind: 'move', text: `${league.nations[promoted].name} promoted to the Nations League; ${league.nations[relegated].name} relegated` });
-  }
-  const size = league.settings.nationsLeagueSize;
-  const table = rankingTable(league).map(n => n.code).filter(c => !core.includes(c));
-  while (core.length < size && table.length) core.push(table.shift());
-  const before = league.nationsLeagueCore.slice();
-  league.nationsLeagueCore = core.slice(0, size);
-  if (league.settings.cups) cupTransition(league, y, league.nationsLeagueCore, before);
+  moveAnnualDivisions(league, y);
   // Unplayed friendlies are dropped.
   const fr = findCompetition(league, `${y}-FR`);
   if (fr) fr.matches = fr.matches.filter(m => m.result);
@@ -1248,6 +1375,60 @@ export function advanceYear(league) {
   applyHistory(league);
   refreshAllPoints(league);
   generateYear(league);
+}
+
+/**
+ * Promotion and relegation in the yearly league at the end of a season, by the rules of
+ * the time: between the 2014-2017 groups; Challenger Cup winner up, lowest challenger down
+ * (VNL 2018-2023); last place down and the best-ranked outsider up (from 2025). Earlier
+ * World League / Grand Prix fields carry over, with the last-placed team replaced by the
+ * best-ranked outsider from 2001 (men) / 2003 (women).
+ */
+function moveAnnualDivisions(league, y) {
+  const al = annualLeague(league.gender, y);
+  if (!al) return;
+  const divs = Object.fromEntries(Object.entries(league.nlDivs || {}).map(([k, v]) => [k, v.slice()]));
+  const comp = d => findCompetition(league, d === 1 ? `${y}-NL` : `${y}-NL${d}`);
+  const N = c => league.nations[c]?.name || c;
+  const log = text => league.log.unshift({ year: y, day: 366, kind: 'move', text });
+  const allIn = new Set(Object.values(divs).flat());
+  const outsider = (not = []) => rankingTable(league).map(n => n.code).find(c => !allIn.has(c) && !not.includes(c));
+  const nl = comp(1);
+  if (al.rule === 'challenger') {
+    const cc = findCompetition(league, `${y}-CC`);
+    if (nl?.status === 'done' && !al.noRelegation) {
+      const core = new Set(league.vnlCore || []);
+      const down = nl.placements.slice().reverse().find(c => !core.has(c));
+      if (down && cc?.status === 'done') { divs[1] = divs[1].filter(c => c !== down); log(`${N(down)} relegated from the VNL`); }
+    }
+    if (cc?.status === 'done' && cc.placements[0] && !divs[1].includes(cc.placements[0])) { divs[1].push(cc.placements[0]); log(`${N(cc.placements[0])} win the Challenger Cup and join the VNL`); }
+  } else if (al.rule === 'ranking') {
+    if (nl?.status === 'done') {
+      const down = nl.placements[nl.placements.length - 1];
+      divs[1] = divs[1].filter(c => c !== down);
+      const up = outsider([down]);
+      if (up) divs[1].push(up);
+      log(`${N(down)} relegated from the VNL${up ? `; ${N(up)} promoted on the world ranking` : ''}`);
+    }
+  } else if (al.divisions.length > 1) {
+    for (let d = 1; d < al.divisions.length; d++) {
+      const hi = comp(d), lo = comp(d + 1);
+      if (hi?.status !== 'done' || lo?.status !== 'done') continue;
+      const down = hi.placements.slice().reverse().find(c => c !== hi.finalsHost);
+      const up = lo.placements[0];
+      divs[d] = divs[d].filter(c => c !== down).concat(up);
+      divs[d + 1] = divs[d + 1].filter(c => c !== up).concat(down);
+      log(`${N(up)} promoted to ${al.short} Group ${d}; ${N(down)} down to Group ${d + 1}`);
+    }
+  } else if (nl?.status === 'done' && y >= (league.gender === 'women' ? 2003 : 2001)) {
+    const down = nl.placements.slice().reverse().find(c => c !== nl.finalsHost);
+    const up = outsider([down]);
+    if (down && up) {
+      divs[1] = divs[1].filter(c => c !== down).concat(up);
+      log(`${N(up)} replace ${N(down)} in the ${al.short}`);
+    }
+  }
+  league.nlDivs = divs;
 }
 
 /**
@@ -1402,8 +1583,9 @@ export function roadTo(league) {
   const isWC = key.startsWith('WC');
   const comp = league.competitions.find(c => c.id === `${target}-${key.slice(0, 2)}`);
   const host = league.hosts[key] || null;
-  const slots = isWC ? league.settings.worldCupSlots : league.settings.olympicSlots;
-  const size = isWC ? league.settings.worldCupSize : league.settings.olympicsSize;
+  const slots = majorSlots(league, key);
+  const spec = majorSpec(league, key);
+  const size = spec?.size || (isWC ? league.settings.worldCupSize : league.settings.olympicsSize);
   const taken = new Set(host ? [host] : []);
   const cy = confedYearBefore(target);
   const fixed = [];
@@ -1424,9 +1606,10 @@ export function roadTo(league) {
   const rows = [];
   for (const cf of league.confeds) {
     const n = slots[cf.id] || 0;
-    const champ = league.competitions.find(c => c.type === 'confed' && c.confed === cf.id && c.year === cy);
+    const q = league.competitions.find(c => (c.type === 'wcq' || c.type === 'coqt') && c.confed === cf.id && c.qualifiesFor === key);
+    const champ = q || league.competitions.find(c => c.type === 'confed' && c.confed === cf.id && c.year === cy);
     const decided = champ && champ.status === 'done';
-    const order = decided ? champ.placements : rankingTable(league, cf.id).map(x => x.code);
+    const order = decided ? (q ? q.qualified : champ.placements) : rankingTable(league, cf.id).map(x => x.code);
     const picks = [];
     for (const code of order) {
       if (picks.length >= n) break;

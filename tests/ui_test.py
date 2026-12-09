@@ -30,7 +30,7 @@ def season(pg):
 def walk(pg, tag):
     for h in ["home", "matches", "competitions", "ranking", "members", "confeds", "honours", "records",
               "office", "office-qualifying", "office-rankings", "office-calendar", "office-simulation", "office-archive",
-              "family-olympics", "family-worldcup", "family-nationsleague", "family-confed", "family-vwc", "family-gcc", "family-lcq",
+              "family-olympics", "family-worldcup", "family-nationsleague", "family-confed", "family-vwc", "family-gcc", "family-lcq", "family-wcq", "family-coqt",
               "nation-BRA", "nation-ITA-matches", "nation-USA-honours", "nation-URS", "confed-EU"]:
         go(pg, h)
     # every competition page and tab of this year

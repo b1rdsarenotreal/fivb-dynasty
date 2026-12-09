@@ -1,5 +1,5 @@
 // Derived history: season summaries, head-to-head, titles and the record book.
-import { winnerOf } from './tournament.js?v=20261209150938';
+import { winnerOf } from './tournament.js?v=20261209154158';
 
 const PLACE_TEXT = ['Champion', 'Runner-up', 'Third', 'Fourth'];
 
@@ -186,6 +186,9 @@ export const FAMILIES = [
   { key: 'confed', name: 'Continental Championships', short: 'Continental Championships', every: 'Every odd year to 2023, every even year from 2026' },
   { key: 'challenger', name: 'FIVB Challenger Cup', short: 'Challenger Cup', every: 'Every year from 2018' },
   { key: 'lcq', name: 'Olympic Qualification Tournament', short: 'Olympic Qualification', every: 'The year before each Olympics', qual: true },
+  { key: 'coqt', name: 'Continental Olympic Qualification Tournaments', short: 'Continental Olympic Qualifiers', every: 'January of the Olympic year (1996–2016, 2020)', qual: true },
+  { key: 'wcq', name: 'World Championship Qualification', short: 'WCh Qualifiers', every: 'The year before each World Championship (to 2021)', qual: true },
+  { key: 'nlgroup', name: 'World League / Grand Prix lower groups', short: 'Lower groups', every: '2014–2017: Groups 2 and 3, with promotion and relegation', qual: true },
   { key: 'confedqual', name: 'Continental Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each continental championship', qual: true },
   { key: 'confedcup', name: 'Confederation Cups', short: 'Confederation Cups', every: 'Not used in volleyball', qual: true },
   { key: 'ccqual', name: 'Challenger Cup Qualifiers', short: 'Challenger Cup Qualifiers', every: 'Not used in volleyball', qual: true },

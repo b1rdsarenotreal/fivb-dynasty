@@ -1,8 +1,8 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209150938';
-import { applyForm, revertForm } from './form.js?v=20261209150938';
-import { shuffle } from './rng.js?v=20261209150938';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209154158';
+import { applyForm, revertForm } from './form.js?v=20261209154158';
+import { shuffle } from './rng.js?v=20261209154158';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -11,6 +11,9 @@ export const RELEASE_GROUPS = {
   confedqual: 'Confederation Qualifiers',
   ccqual: 'Challenger Cup Qualifiers',
   confedcup: 'Confederation Cups',
+  wcq: 'World Championship Qualifiers',
+  coqt: 'Continental Olympic Qualifiers',
+  nlgroup: 'Lower Groups',
 };
 
 export function makeCompetition({ id, type, name, short, year, confed = null, host = null, city = null, start, entrants, format, qualifiesFor = null, poolHosts = null, places = 0, lazy = null, direct = null, directBy = null, directFrom = null }) {
@@ -254,6 +257,7 @@ function finishDraw(league, comp) {
     comp.seq = 0;
   }
   comp.status = 'active';
+  if (isStaged(comp)) { buildStage(league, comp, 0, comp.start); return; }
   if (comp.format.pools) return buildPoolWeeks(league, comp);
   const g = comp.format.groups;
   if (g === 1) comp.groups = [{ name: comp.type.endsWith('qual') || comp.type === 'lcq' ? 'Qualifying group' : comp.type === 'confedcup' ? 'Round robin' : 'Group A', teams: comp.entrants.slice() }];
@@ -385,7 +389,9 @@ export function groupStandings(league, comp, gi) {
   const teams = comp.groups[gi].teams;
   const rows = {};
   teams.forEach(c => (rows[c] = { code: c, gp: 0, w: 0, l: 0, rf: 0, ra: 0, pf: 0, pa: 0, mp: 0, streak: '' }));
-  const games = comp.matches.filter(m => m.group === gi && !m.ko && m.result).sort((a, b) => a.day - b.day);
+  const carry = comp.groups[gi].carryFrom;
+  const inG = new Set(teams);
+  const games = comp.matches.filter(m => !m.ko && m.result && (m.group === gi || (carry && carry.includes(m.group) && inG.has(m.away) && inG.has(m.home)))).sort((a, b) => a.day - b.day);
   for (const m of games) {
     const A = rows[m.away];
     const H = rows[m.home];
@@ -632,7 +638,7 @@ function placeBracket(league, comp, pairs, seeds) {
   });
   const round = currentMaxRound(comp) + 1;
   const label = koLabel(n);
-  const venue = comp.finalsHost ? { code: comp.finalsHost, city: league.nations[comp.finalsHost]?.city } : null;
+  const venue = koVenue(league, comp);
   const ids = pairs.map(([hi, lo]) =>
     newMatch(comp, { away: lo.code, home: hi.code, stage: label, round, ko: true, day: comp.koStart, venue }).id,
   );
@@ -753,8 +759,9 @@ function computePlacements(league, comp) {
   if (comp.groups.length) {
     const tables = comp.groups.map((_, gi) => groupStandings(league, comp, gi));
     const rest = [];
-    tables.forEach(t => t.forEach(r => !placed.includes(r.code) && rest.push(r)));
-    rest.sort((a, b) => a.pos - b.pos || b.pct - a.pct || b.rd - a.rd);
+    tables.forEach((t, gi) => t.forEach(r => !placed.includes(r.code) && rest.push({ ...r, stage: comp.groups[gi].stage ?? 0, size: t.length })));
+    // Later rounds first; a two-team playoff ranks below the pools of its round.
+    rest.sort((a, b) => b.stage - a.stage || a.pos - b.pos || b.w - a.w || (b.mp ?? 0) - (a.mp ?? 0) || (b.sr ?? 0) - (a.sr ?? 0) || (b.pr ?? 0) - (a.pr ?? 0) || b.pct - a.pct || b.rd - a.rd);
     rest.forEach(r => add(r.code));
   }
   comp.entrants.forEach(add);
@@ -798,6 +805,7 @@ function finishCompetition(league, comp) {
 
 function progress(league, comp) {
   if (comp.playoff) return advancePlayoff(league, comp);
+  if (isStaged(comp) && !comp.koRounds.length) return stageProgress(league, comp);
   if (comp.koRounds.length === 0) {
     if (!comp.matches.every(m => m.result)) return;
     if (comp.format.playoffs && comp.places) return startPlayoff(league, comp);
@@ -902,6 +910,7 @@ export function koRoundDay(comp, i) {
 }
 
 function koVenue(league, comp) {
+  if (comp.finalsCity) return { code: comp.finalsHost || comp.finalsVenueCode || comp.host, city: comp.finalsCity };
   return comp.finalsHost ? { code: comp.finalsHost, city: league.nations[comp.finalsHost]?.city } : null;
 }
 
@@ -1016,7 +1025,7 @@ export function isLocked(comp, match) {
     const tie = comp.playoff.ties[match.series.tie];
     return tie.games.length > match.series.game || (!!tie.winner && match.series.game < tie.games.length);
   }
-  if (!match.ko) return comp.koRounds.length > 0 || !!comp.playoff;
+  if (!match.ko) return comp.koRounds.length > 0 || !!comp.playoff || (isStaged(comp) && (comp.groups[match.group]?.stage ?? 0) < (comp.curStage ?? 0));
   if (match.classif) {
     const t = comp.classTracks[match.classif];
     const idx = t.rounds.findIndex(r => r.includes(match.id));
@@ -1033,4 +1042,262 @@ export function clearResult(league, comp, match) {
   revertMatchPoints(league, match);
   revertForm(league, match);
   match.result = null;
+}
+
+// =====================================================================
+// Multi-stage formats (real FIVB events): rounds of pools, with results carried
+// over, crossover playoffs, final-round pools, then a knockout or a final table.
+//
+// comp.format.stages = [stage, ...]. Stage 0 is filled by the draw; each later stage
+// takes its teams from earlier stages (`from`) and lays them out (`layout`).
+//   { type: 'pools', pools, legs: 1|2|4, venue: 'host'|'poolhost'|'homeaway'|'finals', name,
+//     from: [...], layout: 'snake'|'cross'|'merge'|'pairs23', carry: bool, gap: days }
+//   { type: 'weeks', weeks, pool, perWeek, name }  one table; weekly pools at a member's home
+//   { type: 'ko', third: bool, classification: bool, venue: 'host'|'finals', from: [...] }
+// from items (all relative to the previous stage unless `stage` is given):
+//   { top: k } { pos: p } { best: { pos, n } } { host: true } { fill: n }
+// =====================================================================
+const stageOf = (comp, gi) => comp.groups[gi]?.stage ?? 0;
+const recordSort = (a, b) => b.w - a.w || b.mp - a.mp || b.sr - a.sr || b.pr - a.pr;
+
+export function isStaged(comp) {
+  return !!comp.format?.stages?.length;
+}
+
+function stageVenue(league, comp, spec, teams) {
+  const v = spec.venue || 'host';
+  if (v === 'finals' && (comp.finalsCity || comp.finalsHost)) return { code: comp.finalsHost || comp.finalsVenueCode || comp.host, city: comp.finalsCity || league.nations[comp.finalsHost]?.city };
+  if (v === 'poolhost') {
+    const top = teams.slice().sort(byPoints(league))[0];
+    return { code: top, city: league.nations[top].city };
+  }
+  if (comp.host) return { code: comp.host, city: comp.city || league.nations[comp.host]?.city };
+  return null;
+}
+
+/** Fixtures for one round of pools, starting on `day`. Returns the last day used. */
+function poolFixtures(league, comp, spec, groupIdx, day) {
+  const legs = spec.legs || 1;
+  let last = day;
+  const perGroup = groupIdx.map(gi => roundRobin(comp.groups[gi].teams));
+  if (spec.venue === 'homeaway') {
+    // World League style: each pair meets on two weekends, two matches at each home.
+    // Weekend w: round r = w mod (rounds), home side flips on the second pass.
+    const rounds = Math.max(...perGroup.map(r => r.length));
+    const passes = Math.max(1, legs / 2);
+    let w = 0;
+    for (let p = 0; p < passes; p++) {
+      for (let r = 0; r < rounds; r++) {
+        const d0 = day + w * 7;
+        perGroup.forEach((rr, k) => (rr[r] || []).forEach(([a, b]) => {
+          const [away, home] = p % 2 ? [b, a] : [a, b];
+          const venue = { code: home, city: league.nations[home].city };
+          for (let g = 0; g < 2; g++) newMatch(comp, { away, home, stage: comp.groups[groupIdx[k]].name, group: groupIdx[k], round: w * 2 + g + 1, day: d0 + g, venue });
+        }));
+        last = Math.max(last, d0 + 1);
+        w++;
+      }
+    }
+    return last;
+  }
+  const venues = groupIdx.map(gi => stageVenue(league, comp, spec, comp.groups[gi].teams));
+  if (spec.venue === 'poolhost') comp.groupHosts = (comp.groupHosts || []).concat(venues.map(v => v.code));
+  const rounds = Math.max(...perGroup.map(r => r.length));
+  let d = day;
+  for (let l = 0; l < legs; l++) {
+    for (let r = 0; r < rounds; r++) {
+      perGroup.forEach((rr, k) => (rr[r] || []).forEach(([a, b]) => {
+        const [away, home] = l % 2 ? [b, a] : [a, b];
+        newMatch(comp, { away, home, stage: comp.groups[groupIdx[k]].name, group: groupIdx[k], round: d - day + 1, day: d, venue: venues[k] });
+      }));
+      last = d;
+      d++;
+    }
+    if (legs > 1) d += 1;
+  }
+  return last;
+}
+
+/** VNL / Grand Prix style: one table, played in weekly pools hosted by one of the pool's teams. */
+function weekFixtures(league, comp, spec, gi, day) {
+  const teams = comp.groups[gi].teams.slice();
+  const met = new Set();
+  const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
+  const hosted = {};
+  let last = day;
+  const P = spec.pool || 4;
+  const perWeek = spec.perWeek || P - 1;
+  for (let w = 0; w < (spec.weeks || 3); w++) {
+    // Pools for the week: the split with the fewest repeat meetings (of many tries).
+    let best = null;
+    for (let t = 0; t < 240; t++) {
+      const order = shuffle(league, teams);
+      const pools = [];
+      for (let i = 0; i < order.length; i += P) pools.push(order.slice(i, i + P));
+      if (pools.length > 1 && pools[pools.length - 1].length < 3) { const tail = pools.pop(); pools[pools.length - 1].push(...tail); }
+      let rep = 0;
+      for (const pl of pools) for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) if (met.has(key(pl[i], pl[j]))) rep++;
+      if (!best || rep < best.rep) best = { pools, rep };
+      if (!rep && perWeek >= P - 1) break;
+    }
+    best.pools.forEach((pl, pi) => {
+      // Rounds of the pool's round robin: all of them, or the ones with the fewest repeats.
+      let rr = roundRobin(pl);
+      if (perWeek < rr.length) {
+        rr = rr.map(r => ({ r, rep: r.filter(([a, b]) => met.has(key(a, b))).length })).sort((a, b) => a.rep - b.rep).slice(0, perWeek).map(x => x.r);
+      }
+      const host = pl.slice().sort((a, b) => (hosted[a] || 0) - (hosted[b] || 0) || league.nations[b].points - league.nations[a].points)[0];
+      hosted[host] = (hosted[host] || 0) + 1;
+      const venue = spec.venue === 'host' && comp.host ? { code: comp.host, city: comp.city } : { code: host, city: league.nations[host].city };
+      rr.forEach((pairs, r) => pairs.forEach(([a, b]) => {
+        met.add(key(a, b));
+        newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: day + w * (spec.every || 7) + r, venue });
+        last = Math.max(last, day + w * (spec.every || 7) + r);
+      }));
+    });
+  }
+  return last;
+}
+
+/** Ordered rows (with group and position) of the pools of one stage. */
+function stageRows(league, comp, s) {
+  const out = [];
+  comp.groups.forEach((g, gi) => {
+    if (stageOf(comp, gi) !== s) return;
+    groupStandings(league, comp, gi).forEach(r => out.push({ ...r, group: gi }));
+  });
+  return out;
+}
+
+/** The teams a stage starts with, in seeding order. */
+function stageEntrants(league, comp, spec, idx) {
+  const picked = [];
+  const add = r => { if (r && !picked.some(p => p.code === r.code)) picked.push(r); };
+  for (const f of spec.from || [{ top: 99 }]) {
+    const s = f.stage ?? idx - 1;
+    const rows = stageRows(league, comp, s);
+    if (f.top) rows.filter(r => r.pos <= f.top).sort((a, b) => a.pos - b.pos || recordSort(a, b)).forEach(add);
+    if (f.pos) rows.filter(r => r.pos === f.pos).sort(recordSort).forEach(add);
+    if (f.best) rows.filter(r => r.pos === f.best.pos && !picked.some(p => p.code === r.code)).sort(recordSort).slice(0, f.best.n).forEach(add);
+    if (f.host) {
+      const h = comp.finalsHost || comp.host;
+      add(rows.find(r => r.code === h));
+    }
+    if (f.fill) rows.filter(r => !picked.some(p => p.code === r.code)).sort((a, b) => a.pos - b.pos || recordSort(a, b)).forEach(r => { if (picked.length < f.fill) add(r); });
+    if (f.winners) {
+      // Winners of a stage of two-team playoffs.
+      comp.groups.forEach((g, gi) => {
+        if (stageOf(comp, gi) !== s) return;
+        add(stageRows(league, comp, s).find(r => r.group === gi && r.pos === 1));
+      });
+    }
+  }
+  return picked;
+}
+
+/** Lay out teams into the pools of a stage. Returns arrays of codes (and carry info). */
+function layoutPools(league, comp, spec, ent) {
+  const P = spec.pools || 1;
+  const pools = Array.from({ length: P }, () => []);
+  const lay = spec.layout || 'snake';
+  if (lay === 'merge') {
+    // Pools of the previous round merge in pairs (A+B, C+D…), keeping their results against each other.
+    const prev = [...new Set(ent.map(r => r.group))].sort((a, b) => a - b);
+    const per = Math.ceil(prev.length / P);
+    ent.forEach(r => pools[Math.min(P - 1, Math.floor(prev.indexOf(r.group) / per))].push(r));
+  } else if (lay === 'pairs23') {
+    // Crossover playoffs: 2nd of a pool against 3rd of its neighbour.
+    const prev = [...new Set(ent.map(r => r.group))].sort((a, b) => a - b);
+    const of = (gi, pos) => ent.find(r => r.group === gi && r.pos === pos);
+    prev.forEach((gi, i) => {
+      const other = prev[i % 2 ? i - 1 : Math.min(i + 1, prev.length - 1)];
+      pools[i] = [of(gi, 2), of(other, 3)].filter(Boolean);
+    });
+  } else if (lay === 'cross') {
+    // One of each finishing place per pool, keeping teams from the same earlier pool apart.
+    const sorted = ent.slice().sort((a, b) => a.pos - b.pos || recordSort(a, b));
+    const cap = Math.ceil(sorted.length / P);
+    for (const r of sorted) {
+      const options = pools.map((pl, i) => ({ i, n: pl.length, clash: pl.some(x => x.group === r.group) })).filter(o => o.n < cap);
+      options.sort((a, b) => (a.clash ? 1 : 0) - (b.clash ? 1 : 0) || a.n - b.n || a.i - b.i);
+      pools[options[0].i].push(r);
+    }
+  } else {
+    // Serpentine by seeding.
+    ent.forEach((r, i) => {
+      const row = Math.floor(i / P);
+      pools[row % 2 ? P - 1 - (i % P) : i % P].push(r);
+    });
+  }
+  return pools.filter(p => p.length);
+}
+
+function stageName(spec, idx, k, n) {
+  const L = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (spec.layout === 'pairs23') return `${spec.name || 'Playoff'} ${k + 1}`;
+  const base = spec.name || (idx === 0 ? 'Pool' : idx === 1 ? 'Second round' : 'Third round');
+  return n === 1 ? base : `${base} · Pool ${L[(spec.letterFrom || 0) + k]}`;
+}
+
+/** Build a pools/weeks stage (idx > 0) from earlier results; or fixtures for stage 0 after the draw. */
+function buildStage(league, comp, idx, day) {
+  const spec = comp.format.stages[idx];
+  comp.curStage = idx;
+  if (idx === 0) {
+    if (spec.type === 'weeks') {
+      comp.groups = [{ name: spec.name || 'Preliminary round', teams: comp.entrants.slice(), stage: 0 }];
+      return weekFixtures(league, comp, spec, 0, day);
+    }
+    if (comp.format.groups === 1 || !comp.groups.length) comp.groups = [{ name: spec.name || (comp.type === 'vwc' || comp.type === 'gcc' ? 'Round robin' : 'Pool A'), teams: comp.entrants.slice() }];
+    comp.groups.forEach((g, gi) => { g.stage = 0; if (comp.groups.length > 1 && spec.name) g.name = `${spec.name} · ${g.name.replace('Group', 'Pool')}`; else g.name = g.name.replace('Group', 'Pool'); });
+    comp.groupHosts = null;
+    return poolFixtures(league, comp, spec, comp.groups.map((_, gi) => gi), day);
+  }
+  const ent = stageEntrants(league, comp, spec, idx);
+  if (spec.type === 'ko') {
+    comp.format.thirdPlace = spec.third !== false;
+    comp.format.classification = !!spec.classification;
+    comp.koStart = day;
+    if (spec.venue === 'finals' && comp.finalsHost) comp.finalsVenue = true;
+    buildBracket(league, comp, ent.map(r => ({ code: r.code, group: r.group, pos: r.pos })));
+    return day;
+  }
+  if (spec.type === 'weeks') {
+    const gi = comp.groups.push({ name: spec.name || 'Round', teams: ent.map(r => r.code), stage: idx }) - 1;
+    return weekFixtures(league, comp, spec, gi, day);
+  }
+  const pools = layoutPools(league, comp, spec, ent);
+  const first = comp.groups.length;
+  pools.forEach((pl, k) => {
+    const carryFrom = spec.carry ? [...new Set(pl.map(r => r.group))] : null;
+    comp.groups.push({ name: stageName(spec, idx, k, pools.length), teams: pl.map(r => r.code), stage: idx, ...(carryFrom ? { carryFrom } : {}) });
+  });
+  return poolFixtures(league, comp, spec, pools.map((_, k) => first + k), day);
+}
+
+/** Called after each result while the event is in its pool stages. */
+function stageProgress(league, comp) {
+  const s = comp.curStage ?? 0;
+  const open = comp.matches.some(m => !m.ko && !m.result && stageOf(comp, m.group) === s);
+  if (open) return;
+  const stages = comp.format.stages;
+  if (s + 1 >= stages.length) return finishCompetition(league, comp);
+  const lastDay = comp.matches.reduce((mx, m) => Math.max(mx, m.day), comp.start);
+  const spec = stages[s + 1];
+  const day = spec.offset != null ? Math.max(lastDay + 1, comp.start + spec.offset) : lastDay + (spec.gap ?? 1) + 1;
+  buildStage(league, comp, s + 1, day);
+  if (spec.type !== 'ko' && !comp.matches.some(m => !m.result)) stageProgress(league, comp);
+}
+
+/** Total days a staged event lasts (rough, for calendars before it is drawn). */
+export function stagedSpan(comp) {
+  const st = comp.format.stages || [];
+  let d = 0;
+  for (const s of st) {
+    if (s.type === 'weeks') d += (s.weeks || 3) * 7;
+    else if (s.type === 'ko') d += 3;
+    else if (s.venue === 'homeaway') d += 7 * ((s.legs || 4) / 2) * 3;
+    else d += (s.legs || 1) * 6 + 1;
+  }
+  return d;
 }

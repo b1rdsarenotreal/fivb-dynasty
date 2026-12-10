@@ -7,6 +7,7 @@ import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
 import { editEvent, refreshConfedQuals } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
+import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
 
 const END = +(process.env.END || 2032);
@@ -187,5 +188,20 @@ for (const gender of ['men', 'women']) {
   const q = L.competitions.find(c => c.id === '2000-CQ-EU'), cf = L.competitions.find(c => c.id === '2000-CF-EU');
   ok(q.playoff.ties.length === 4 && q.playoff.ties.every(t => t.games.length === 1 && t.winner), 'four one-match playoffs');
   ok(q.matches.filter(m => m.series).every(m => m.venue.code === cf.host), 'playoffs at the championship host');
+}
+{
+  // FIVB World Ranking: the FIVB's own worked example (415 v 192 at weight 50).
+  const o = fivbOdds(415, 192);
+  ok(Math.abs(o[0] - 0.765) < 0.002 && Math.abs(o[1] - 0.152) < 0.002 && Math.abs(fivbExpected(415, 192) - 1.76) < 0.01, 'FIVB odds and expected result');
+  ok(Math.abs((1 - fivbExpected(192, 415)) * 50 / 8 - 17.25) < 0.1, 'an upset 3-2 is worth about 17.25');
+  const L = createLeague(9, 'men');
+  ok(L.settings.rankingModel === 'fivb', 'new leagues use the FIVB ranking');
+  simulate(L, 'year');
+  const played = L.competitions.flatMap(c => c.matches).filter(m => m.result && m.wr && L.settings.fivbWeights[L.competitions.find(c => c.matches.includes(m)).type] > 0);
+  ok(played.length > 300, 'matches carry FIVB changes');
+  ok(played.every(m => (m.result.home > m.result.away ? m.wr.home : m.wr.away) >= 0.01), 'winners never lose points');
+  ok(rankingTable(L).every(n => n.points === n.wrs), 'the table is the FIVB score');
+  L.settings.rankingModel = 'classic'; refreshAllPoints(L);
+  ok(rankingTable(L).every(n => n.points === n.classicPoints), 'switching back to classic');
 }
 console.log(`ok — ${checks} checks`);

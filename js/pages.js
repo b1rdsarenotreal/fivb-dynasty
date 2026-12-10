@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209184743';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209184743';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209184743';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209184743';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209184743';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209184743';
+} from './engine/league.js?v=20261209191615';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209191615';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209191615';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209191615';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209191615';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209191615';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209184743';
+} from './engine/records.js?v=20261209191615';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209184743';
+} from './ui.js?v=20261209191615';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1092,7 +1092,17 @@ export function ranking() {
       ${movers.some(x => x.d) ? `<section class="card"><h3>Biggest movers</h3><ul class="movers">${movers.slice(0, 3).filter(x => x.d > 0).map(x => `<li>${team(x.c, { size: 20 })}<span class="move up">▲ ${x.d}</span></li>`).join('')}${movers.slice(-3).reverse().filter(x => x.d < 0).map(x => `<li>${team(x.c, { size: 20 })}<span class="move down">▼ ${-x.d}</span></li>`).join('')}</ul></section>` : ''}
       <section class="card"><h3>Top 8 over time</h3>${rankChart(series, hist.slice(0, ri + 1).map(h => shortLabel(h.label)), { maxRank: 12, w: 460, h: 300 })}
         <div class="legend">${series.map(s => `<span style="--c:${s.color}"><i></i>${esc(N(s.code).name)}</span>`).join('')}</div></section>
-      <section class="card"><h3>How the ranking is calculated</h3>
+      ${isFivb(L) ? `<section class="card"><h3>How the ranking is calculated</h3>
+        <p class="small">The FIVB World Ranking, as used since 2020.</p>
+        <p class="formula">WR = WR<sub>before</sub> + (SSV − EMR) × MWF ÷ 8</p>
+        <ul class="small explain">
+          <li><b>EMR</b>, the expected match result: before each match the two scores give the odds of every set score. The gap Δ = 8 × (WR<sub>1</sub> − WR<sub>2</sub>) ÷ 1000 shifts a normal curve with cut-points ${FIVB_CUTS.join(', ')}; EMR is the average of the set score values under those odds (between −2 and +2).</li>
+          <li><b>SSV</b>, the set score value: 3–0 +2, 3–1 +1.5, 3–2 +1, 2–3 −1, 1–3 −1.5, 0–3 −2.</li>
+          <li><b>MWF</b>, the match weight: Olympics and World Championship ${L.settings.fivbWeights.olympics}/${L.settings.fivbWeights.worldcup}, VNL ${L.settings.fivbWeights.nationsleague}, continental championships ${L.settings.fivbWeights.confed}, continental cups and qualifiers ${L.settings.fivbWeights.confedcup}${L.settings.fivbWeights.friendly ? `, friendlies ${L.settings.fivbWeights.friendly}` : '; friendlies don’t count'}.</li>
+          <li>A team that wins never loses points: if it did worse than expected it still gains 0.01.</li>
+          <li>A team with no counting matches in the past two years loses 50 points.</li>
+          <li>There are no placement bonuses: every point comes from matches.</li>
+        </ul><a class="small" href="#office-rankings">Ranking rules →</a></section>` : `<section class="card"><h3>How the ranking is calculated</h3>
         <p class="formula">P = P<sub>before</sub> + I × (W − W<sub>e</sub>)</p>
         <ul class="small explain">
           <li><b>W<sub>e</sub></b>, the expected result = 1 / (10<sup>−dr/${L.settings.rankingDivisor}</sup> + 1), where dr is the points gap.</li>
@@ -1102,7 +1112,7 @@ export function ranking() {
           <li>${L.settings.noLossInKnockouts ? 'Knockout losers at final tournaments keep their points.' : 'Knockout losers lose points as in any match.'}</li>
           <li><b>Placement bonuses</b> count in full this year and next, then at ${BONUS_WEIGHTS[2] * 100}% and ${BONUS_WEIGHTS[3] * 100}%.</li>
           <li><b>Starting points:</b> in 2000 every team started from 1,000 plus a head start (or minus a deficit) from its real strength then. A successor (Serbia and Montenegro after Yugoslavia, then Serbia…) takes over its predecessor's points; teams that join later start from their own strength. Suspended teams leave the table until they return.</li>
-        </ul><a class="small" href="#office">Ranking regulations →</a></section>
+        </ul><a class="small" href="#office">Ranking regulations →</a></section>`}
     </aside>
   </div>`;
 }
@@ -1286,7 +1296,7 @@ function nationEdit(code) {
       <label class="field">Serve &amp; block<input id="ed-pit" type="number" min="10" max="99" value="${n.rating.pit}"></label>
       <label class="field">Defence<input id="ed-def" type="number" min="10" max="99" value="${n.rating.def}"></label>
       <label class="field">Potential<input id="ed-pot" type="number" min="10" max="99" value="${Math.round(n.potential)}"></label>
-      <label class="field">Match points<input id="ed-elo" type="number" step="0.01" value="${n.elo}"></label>
+      <label class="field">${isFivb(L) ? 'World Ranking score' : 'Match points'}<input id="ed-elo" type="number" step="0.01" value="${isFivb(L) ? n.wrs : n.elo}"></label>
     </div>
     ${n.defunct ? `<p class="small muted">This team was dissolved after ${n.defunct}.</p>` : `<label class="check" style="margin-top:12px"><input type="checkbox" id="ed-susp" ${n.suspended ? 'checked' : ''}> Suspended from FIVB competition <small class="muted">(kept out of every event and the ranking until you clear it)</small></label>`}
     <h3 style="margin-top:18px">Flag</h3>
@@ -1451,7 +1461,20 @@ export function office(tab = 'tournaments') {
     },
     rankings() {
       const types = ['olympics', 'worldcup', 'confed', 'nationsleague', 'challenger', 'friendly'];
-      return `<section class="card"><div class="card-head"><h2>Points by competition</h2></div>
+      const fivb = isFivb(L);
+      const fw = [['olympics', 'Olympics'], ['worldcup', 'World Championship'], ['nationsleague', 'Nations League'], ['confed', 'Continental championships'], ['challenger', 'Challenger Cup'], ['lcq', 'Olympic qualification'], ['confedcup', 'Continental cups'], ['confedqual', 'Continental qualifiers'], ['friendly', 'Friendlies']];
+      const model = `<section class="card"><div class="card-head"><h2>Ranking model</h2></div>
+        <div class="opts"><label class="check"><input type="radio" name="st-model" value="fivb" ${fivb ? 'checked' : ''}> <b>FIVB World Ranking</b> <small class="muted">The real formula used since 2020: odds of every set score, match weights, winners never lose points.</small></label>
+        <label class="check"><input type="radio" name="st-model" value="classic" ${fivb ? '' : 'checked'}> <b>Classic</b> <small class="muted">The Elo formula with placement bonuses and confederation strength.</small></label></div>
+        <p class="small muted">Both are kept up to date as matches are played, so you can switch at any time.</p>
+        ${fivb ? `<div class="table-wrap"><table class="office-table"><thead><tr><th>Competition</th><th class="num">Match weight</th></tr></thead><tbody>
+          ${fw.map(([t, l]) => `<tr><td class="b">${l}</td><td class="num"><input type="number" min="0" max="100" data-fivbw="${t}" value="${L.settings.fivbWeights[t] ?? 30}" style="width:4.5em"></td></tr>`).join('')}
+        </tbody></table></div>
+        ${howItWorks('The FIVB’s own weights: Olympics and World Championship 50, Nations League and continental championships 40, annual continental events 30. Challenger Cup and Olympic qualification are set to fit (35 and 40), and friendlies don’t count.')}` : ''}
+        ${saveBar('save-formula', 'Save ranking rules')}
+      </section>`;
+      if (fivb) return model;
+      return model + `<section class="card"><div class="card-head"><h2>Points by competition</h2></div>
         <div class="table-wrap"><table class="office-table"><thead><tr><th>Competition</th><th class="num">Group weight</th><th class="num">Knockout weight</th><th>Placement bonus (1st, 2nd, …)</th></tr></thead><tbody>
         ${types.map(t => `<tr><td class="b">${t === 'confed' ? 'Confederation Championship' : EVENT_LABEL[t]}</td>
           <td class="num"><input type="number" data-imp="${t}" data-k="group" value="${s.importance[t].group}" style="width:4.5em"></td>

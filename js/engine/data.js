@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209184743';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209184743';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209191615';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209191615';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -138,6 +138,15 @@ export const DEFAULT_SETTINGS = {
   lcqWorldCup: { EU: 0, AS: 0, NC: 0, SA: 0, AF: 0 },
   lcqOlympic: { EU: 4, AS: 2, NC: 2, SA: 1, AF: 1 },
   // Ranking formula (Elo-style, like FIFA SUM / FIVB)
+  // Which ranking counts: 'fivb' (the FIVB World Ranking, as used since 2020) or 'classic'
+  // (the Elo formula below with placement bonuses). Both are kept up to date.
+  rankingModel: 'fivb',
+  // FIVB match weight factors. Olympics, World Championship, VNL, continental championships
+  // and annual continental events are the FIVB's own; the rest are set to fit.
+  fivbWeights: {
+    olympics: 50, worldcup: 50, nationsleague: 40, confed: 40, challenger: 35, lcq: 40, coqt: 40,
+    confedcup: 30, confedqual: 30, ccqual: 30, wcq: 30, nlgroup: 30, vwc: 50, gcc: 45, friendly: 0,
+  },
   rankingDivisor: 600,
   confedWeighting: true, // scale match and bonus points by confederation strength
   confedCoefManual: {}, // per confederation: a fixed coefficient instead of the automatic one

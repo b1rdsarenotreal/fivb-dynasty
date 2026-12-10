@@ -1,16 +1,16 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209184743';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209184743';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209184743';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209184743';
-import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209184743';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209184743';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209184743';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209184743';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209184743';
-import * as P from './pages.js?v=20261209184743';
+} from './engine/league.js?v=20261209191615';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209191615';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209191615';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209191615';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209191615';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209191615';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209191615';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209191615';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209191615';
+import * as P from './pages.js?v=20261209191615';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -172,7 +172,7 @@ function openReport(id) {
         <div><small>Date</small><b>${dayLabel(c.year, m.day)}, ${c.year}</b></div><div><small>Venue</small><b>${venueText(m)}</b></div>
         ${startFact(c, m)}
         <div><small>Scoring</small><b>${(r.scoring || scoringFor(c.year)) === 'rally' ? 'Rally point, sets to 25' : 'Side-out, sets to 15 (cap 17); 5th set rally point'}</b></div>
-        ${m.points ? `<div><small>Ranking points</small><b>${esc(m.away)} ${signed(m.points.away)} · ${esc(m.home)} ${signed(m.points.home)}</b></div>` : ''}
+        ${(rc => rc ? `<div><small>Ranking points</small><b>${esc(m.away)} ${signed(rc.away)} · ${esc(m.home)} ${signed(rc.home)}</b></div>` : '')(matchRankChange(L, m))}
         <div><small>Result</small><b>${r.simulated ? 'Simulated' : 'Entered by you'}</b></div>
       </div>`;
   } else {
@@ -522,7 +522,7 @@ const actions = {
     n.ratingF = { ...n.rating };
     n.potential = num('ed-pot', 10, 99);
     const elo = +val('ed-elo');
-    if (Number.isFinite(elo)) n.elo = elo;
+    if (Number.isFinite(elo)) { if (isFivb(L)) n.wrs = elo; else n.elo = elo; }
     const cols = [val('ed-c0'), val('ed-c1'), val('ed-c2')];
     n.flag = { orient: val('ed-orient'), colors: document.getElementById('ed-two').checked || val('ed-orient') === 'd' ? cols.slice(0, 2) : cols };
     refreshAllPoints(L);
@@ -538,7 +538,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209184743');
+        S.world = await import('./world.js?v=20261209191615');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -613,6 +613,9 @@ const actions = {
     commit();
   },
   'save-formula'() {
+    const model = document.querySelector('[name=st-model]:checked')?.value;
+    if (model && model !== L.settings.rankingModel) { L.settings.rankingModel = model; refreshAllPoints(L); syncRankHistory(L); }
+    document.querySelectorAll('[data-fivbw]').forEach(i => (L.settings.fivbWeights[i.dataset.fivbw] = Math.max(0, Math.min(100, +i.value || 0))));
     document.querySelectorAll('[data-imp]').forEach(i => (L.settings.importance[i.dataset.imp][i.dataset.k] = Math.max(0, +i.value || 0)));
     document.querySelectorAll('[data-bonus]').forEach(i => (L.settings.bonus[i.dataset.bonus] = i.value.split(',').map(x => +x.trim()).filter(x => Number.isFinite(x) && x >= 0)));
     // Each Office tab shows only its own settings: save the ones on screen.

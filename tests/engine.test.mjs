@@ -204,4 +204,16 @@ for (const gender of ['men', 'women']) {
   L.settings.rankingModel = 'classic'; refreshAllPoints(L);
   ok(rankingTable(L).every(n => n.points === n.classicPoints), 'switching back to classic');
 }
+{
+  // VNL pool hosts: the real 2025 cities, each playing host in its own pool.
+  const L = createLeague(7, 'men');
+  while (L.year < 2025) { simulate(L, 'year'); advanceYear(L); }
+  simulate(L, 'year');
+  const nl = L.competitions.find(c => c.id === '2025-NL');
+  const cities = [...new Set(nl.matches.filter(m => /^Week/.test(m.stage)).map(m => m.venue.city))];
+  ok(['Quebec City', 'Rio de Janeiro', "Xi'an", 'Burgas', 'Hoffman Estates', 'Belgrade', 'Gdańsk', 'Ljubljana', 'Chiba'].every(x => cities.includes(x)) && cities.length === 9, '2025 VNL pools in the real cities');
+  const pools = {};
+  nl.matches.filter(m => /^Week/.test(m.stage)).forEach(m => { (pools[m.stage] ||= { v: m.venue.code, t: new Set() }).t.add(m.home).add(m.away); });
+  ok(Object.values(pools).every(p => !nl.entrants.includes(p.v) || p.t.has(p.v)), 'a host that plays is in its own pool');
+}
 console.log(`ok — ${checks} checks`);

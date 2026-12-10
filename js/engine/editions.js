@@ -56,9 +56,102 @@ const LOWER = {
   women: { 2014: [12, 4], 2015: [12, 4], 2016: [12, 4], 2017: [12, 8] },
 };
 const VNL_HOSTS = {
-  men: { 2018: ['FRA', 'Lille'], 2019: ['USA', 'Chicago'], 2021: ['ITA', 'Rimini'], 2022: ['ITA', 'Bologna'], 2023: ['POL', 'Gdańsk'], 2024: ['POL', 'Łódź'], 2025: ['CHN', 'Ningbo'] },
-  women: { 2018: ['CHN', 'Nanjing'], 2019: ['CHN', 'Nanjing'], 2021: ['ITA', 'Rimini'], 2022: ['TUR', 'Ankara'], 2023: ['USA', 'Arlington'], 2024: ['THA', 'Bangkok'], 2025: ['POL', 'Łódź'] },
+  men: { 2018: ['FRA', 'Lille'], 2019: ['USA', 'Chicago'], 2021: ['ITA', 'Rimini'], 2022: ['ITA', 'Bologna'], 2023: ['POL', 'Gdańsk'], 2024: ['POL', 'Łódź'], 2025: ['CHN', 'Ningbo'], 2026: ['CHN', 'Ningbo'] },
+  women: { 2018: ['CHN', 'Nanjing'], 2019: ['CHN', 'Nanjing'], 2021: ['ITA', 'Rimini'], 2022: ['TUR', 'Ankara'], 2023: ['USA', 'Arlington'], 2024: ['THA', 'Bangkok'], 2025: ['POL', 'Łódź'], 2026: ['CHN', 'Macau'] },
 };
+
+// ---------- VNL preliminary pools: real hosts, and the usual hosts for other years ----------
+// Each week's pools as [host code, city]. Real for 2022-2026 (and the women's 2019 season,
+// whose first three weeks are used); the 2022-2024 seasons had two pools a week, so the
+// third is filled from the usual hosts. Hong Kong and Macau pools are listed under China.
+const P = s => s.split(';').map(w => w.split(',').map(x => { const [c, ...city] = x.trim().split(' '); return [c, city.join(' ')]; }));
+const VNL_POOLS = {
+  men: {
+    2022: P('BRA Brasília, CAN Ottawa; PHI Quezon City, BUL Sofia; JPN Osaka, POL Gdańsk'),
+    2023: P('CAN Ottawa, JPN Nagoya; NED Rotterdam, FRA Orléans; USA Anaheim, PHI Pasay'),
+    2024: P('TUR Antalya, BRA Rio de Janeiro; JPN Fukuoka, CAN Ottawa; SLO Ljubljana, PHI Manila'),
+    2025: P("CAN Quebec City, BRA Rio de Janeiro, CHN Xi'an; BUL Burgas, USA Hoffman Estates, SRB Belgrade; POL Gdańsk, SLO Ljubljana, JPN Chiba"),
+    2026: P('CAN Ottawa, BRA Brasília, CHN Linyi; FRA Orléans, POL Gliwice, SLO Ljubljana; SRB Belgrade, USA Hoffman Estates, JPN Osaka'),
+  },
+  women: {
+    2019: P('POL Opole, BUL Ruse, BRA Brasília; ITA Conegliano, TUR Ankara, CHN Macau; CHN Hong Kong, USA Lincoln, THA Bangkok'),
+    2022: P('USA Bossier City, TUR Ankara; BRA Brasília, PHI Quezon City; CAN Calgary, BUL Sofia'),
+    2023: P('TUR Antalya, JPN Nagoya; CHN Hong Kong, BRA Brasília; KOR Suwon, THA Bangkok'),
+    2024: P('TUR Antalya, BRA Rio de Janeiro; CHN Macau, USA Arlington; CHN Hong Kong, JPN Fukuoka'),
+    2025: P('CAN Ottawa, BRA Rio de Janeiro, CHN Beijing; TUR Istanbul, CHN Hong Kong, SRB Belgrade; NED Apeldoorn, USA Arlington, JPN Chiba'),
+    2026: P('CAN Quebec City, BRA Brasília, CHN Nanjing; TUR Ankara, PHI Pasig, THA Bangkok; SRB Belgrade, CHN Hong Kong, JPN Osaka'),
+  },
+};
+// The nations that usually host VNL pools: the weeks they tend to host and their cities.
+// `neutral`: hosts even when its own team isn't in the VNL (the Philippines, Hong Kong, Macau).
+const VNL_REGULARS = {
+  men: [
+    { code: 'BRA', weeks: [1], cities: ['Rio de Janeiro', 'Brasília', 'Belo Horizonte'] },
+    { code: 'CAN', weeks: [1, 2], cities: ['Ottawa', 'Quebec City', 'Calgary'] },
+    { code: 'CHN', weeks: [1, 2], cities: ["Xi'an", 'Linyi', 'Jiangmen'] },
+    { code: 'JPN', weeks: [2, 3], cities: ['Osaka', 'Chiba', 'Nagoya', 'Fukuoka'] },
+    { code: 'USA', weeks: [2, 3], cities: ['Hoffman Estates', 'Anaheim', 'Chicago'] },
+    { code: 'POL', weeks: [2, 3], cities: ['Gdańsk', 'Gliwice', 'Katowice'] },
+    { code: 'SLO', weeks: [2, 3], cities: ['Ljubljana'] },
+    { code: 'SRB', weeks: [2, 3], cities: ['Belgrade'] },
+    { code: 'BUL', weeks: [2], cities: ['Sofia', 'Burgas', 'Varna'] },
+    { code: 'FRA', weeks: [2], cities: ['Orléans'] },
+    { code: 'NED', weeks: [2], cities: ['Rotterdam'] },
+    { code: 'TUR', weeks: [1], cities: ['Antalya'] },
+    { code: 'ITA', weeks: [3], cities: ['Bologna', 'Rimini'] },
+    { code: 'PHI', weeks: [2, 3], cities: ['Manila', 'Pasay'], neutral: true },
+  ],
+  women: [
+    { code: 'BRA', weeks: [1, 2], cities: ['Rio de Janeiro', 'Brasília'] },
+    { code: 'CAN', weeks: [1, 3], cities: ['Ottawa', 'Quebec City', 'Calgary'] },
+    { code: 'CHN', weeks: [1], cities: ['Beijing', 'Nanjing', 'Ningbo', 'Jiangmen'] },
+    { code: 'TUR', weeks: [1, 2], cities: ['Antalya', 'Ankara', 'Istanbul'] },
+    { code: 'USA', weeks: [2, 3], cities: ['Arlington', 'Bossier City', 'Lincoln'] },
+    { code: 'JPN', weeks: [1, 3], cities: ['Chiba', 'Osaka', 'Nagoya', 'Fukuoka'] },
+    { code: 'SRB', weeks: [2, 3], cities: ['Belgrade'] },
+    { code: 'NED', weeks: [3], cities: ['Apeldoorn'] },
+    { code: 'THA', weeks: [2, 3], cities: ['Bangkok'] },
+    { code: 'KOR', weeks: [3], cities: ['Suwon'] },
+    { code: 'BUL', weeks: [3], cities: ['Sofia', 'Ruse'] },
+    { code: 'ITA', weeks: [2], cities: ['Conegliano', 'Rimini'] },
+    { code: 'POL', weeks: [1], cities: ['Opole', 'Łódź'] },
+    { code: 'CHN', key: 'CHN-HK', weeks: [2, 3], cities: ['Hong Kong', 'Macau'], neutral: true },
+    { code: 'PHI', weeks: [2], cities: ['Quezon City', 'Pasig'], neutral: true },
+  ],
+};
+const hash = (y, k) => { let h = y * 2654435761 >>> 0; for (const ch of k) h = Math.imul(h ^ ch.charCodeAt(0), 2246822519) >>> 0; return h / 4294967296; };
+
+/**
+ * The VNL's preliminary pool hosts for a season: `weeks` lists of `pools` hosts
+ * ({ code, city }). The real hosts where known; otherwise the usual hosts, each in a week
+ * it tends to host, rotating cities. A host whose team plays is drawn into its own pool;
+ * neutral hosts (the Philippines, Hong Kong, Macau) host without a team of their own.
+ * Pools no regular host takes are left null (the best-ranked team in them hosts).
+ */
+export function vnlPoolHosts(gender, y, participants, pools = 3, weeks = 3) {
+  const plays = new Set(participants);
+  const real = VNL_POOLS[gender]?.[y];
+  const out = Array.from({ length: weeks }, (_, w) => Array.from({ length: pools }, (_, p) => {
+    const r = real?.[w]?.[p];
+    return r ? { code: r[0], city: r[1], real: true } : null;
+  }));
+  const used = new Map(); // country -> times used
+  out.flat().forEach(h => h && used.set(h.code, (used.get(h.code) || 0) + 1));
+  const regs = VNL_REGULARS[gender] || [];
+  const ok = (r, w) => (plays.has(r.code) || r.neutral) && !out[w].some(h => h && h.code === r.code) && (used.get(r.key || r.code) || 0) < 1;
+  for (let w = 0; w < weeks; w++) {
+    for (let p = 0; p < pools; p++) {
+      if (out[w][p]) continue;
+      const wk = weeks === 3 ? w + 1 : null;
+      const pickFrom = list => list.filter(r => ok(r, w)).sort((a, b) => hash(y * 10 + w, a.key || a.code) - hash(y * 10 + w, b.key || b.code))[0];
+      const r = pickFrom(regs.filter(x => wk == null || x.weeks.includes(wk))) || pickFrom(regs);
+      if (!r) continue;
+      used.set(r.key || r.code, 1);
+      out[w][p] = { code: r.code, city: r.cities[(y + w) % r.cities.length] };
+    }
+  }
+  return out;
+}
 
 function firstRound(kind, size) {
   if (kind === 'ha2') return [pools(2, { legs: 4, venue: 'homeaway', name: 'Intercontinental Round' })];

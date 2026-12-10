@@ -1,8 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209191615';
-import { applyForm, revertForm } from './form.js?v=20261209191615';
-import { shuffle } from './rng.js?v=20261209191615';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209192143';
+import { applyForm, revertForm } from './form.js?v=20261209192143';
+import { vnlPoolHosts } from './editions.js?v=20261209192143';
+import { shuffle } from './rng.js?v=20261209192143';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -1208,6 +1209,17 @@ function poolFixtures(league, comp, spec, groupIdx, day) {
 }
 
 /** VNL / Grand Prix style: one table, played in weekly pools hosted by one of the pool's teams. */
+/** The VNL's pool hosts for its weekly round (kept on the competition; redone if the field changes size). */
+export function planWeekHosts(league, comp, teams = comp.entrants) {
+  const spec = (comp.format.stages || []).find(s => s.type === 'weeks');
+  if (comp.type !== 'nationsleague' || !spec || !teams?.length) return null;
+  const P = spec.pool || 4, W = spec.weeks || 3;
+  let cnt = Math.max(1, Math.ceil(teams.length / P));
+  if (cnt > 1 && teams.length - (cnt - 1) * P < 3) cnt--;
+  if (!comp.weekHosts || comp.weekHosts.length !== W || comp.weekHosts[0]?.length !== cnt) comp.weekHosts = vnlPoolHosts(league.gender, comp.year, teams, cnt, W);
+  return comp.weekHosts;
+}
+
 function weekFixtures(league, comp, spec, gi, day) {
   const teams = comp.groups[gi].teams.slice();
   const met = new Set();
@@ -1216,14 +1228,21 @@ function weekFixtures(league, comp, spec, gi, day) {
   let last = day;
   const P = spec.pool || 4;
   const perWeek = spec.perWeek || P - 1;
-  for (let w = 0; w < (spec.weeks || 3); w++) {
+  const W = spec.weeks || 3;
+  let cnt = Math.max(1, Math.ceil(teams.length / P));
+  if (cnt > 1 && teams.length - (cnt - 1) * P < 3) cnt--;
+  const sizes = Array.from({ length: cnt }, (_, i) => (i < cnt - 1 ? P : teams.length - P * (cnt - 1)));
+  // VNL pool hosts (real where known); a host whose team plays is in its own pool.
+  const wh = comp.type === 'nationsleague' && spec.venue !== 'host' ? planWeekHosts(league, comp, teams) : null;
+  for (let w = 0; w < W; w++) {
+    const forced = (wh?.[w] || []).map((h, i, arr) => (h && teams.includes(h.code) && arr.findIndex(x => x && x.code === h.code) === i ? h.code : null));
     // Pools for the week: the split with the fewest repeat meetings (of many tries).
     let best = null;
     for (let t = 0; t < 240; t++) {
-      const order = shuffle(league, teams);
-      const pools = [];
-      for (let i = 0; i < order.length; i += P) pools.push(order.slice(i, i + P));
-      if (pools.length > 1 && pools[pools.length - 1].length < 3) { const tail = pools.pop(); pools[pools.length - 1].push(...tail); }
+      const order = shuffle(league, teams).filter(c => !forced.includes(c));
+      const pools = sizes.map((_, i) => (forced[i] ? [forced[i]] : []));
+      let k = 0;
+      pools.forEach((pl, i) => { while (pl.length < sizes[i] && k < order.length) pl.push(order[k++]); });
       let rep = 0;
       for (const pl of pools) for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) if (met.has(key(pl[i], pl[j]))) rep++;
       if (!best || rep < best.rep) best = { pools, rep };
@@ -1235,9 +1254,10 @@ function weekFixtures(league, comp, spec, gi, day) {
       if (perWeek < rr.length) {
         rr = rr.map(r => ({ r, rep: r.filter(([a, b]) => met.has(key(a, b))).length })).sort((a, b) => a.rep - b.rep).slice(0, perWeek).map(x => x.r);
       }
-      const host = pl.slice().sort((a, b) => (hosted[a] || 0) - (hosted[b] || 0) || league.nations[b].points - league.nations[a].points)[0];
+      const set = wh?.[w]?.[pi];
+      const host = set ? set.code : pl.slice().sort((a, b) => (hosted[a] || 0) - (hosted[b] || 0) || league.nations[b].points - league.nations[a].points)[0];
       hosted[host] = (hosted[host] || 0) + 1;
-      const venue = spec.venue === 'host' && comp.host ? { code: comp.host, city: comp.city } : { code: host, city: league.nations[host].city };
+      const venue = spec.venue === 'host' && comp.host ? { code: comp.host, city: comp.city } : set ? { code: set.code, city: set.city } : { code: host, city: league.nations[host].city };
       rr.forEach((pairs, r) => pairs.forEach(([a, b]) => {
         met.add(key(a, b));
         newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: day + w * (spec.every || 7) + r, venue });

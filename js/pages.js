@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209191615';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209191615';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209191615';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209191615';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209191615';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209191615';
+} from './engine/league.js?v=20261209192143';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209192143';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209192143';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209192143';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209192143';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209192143';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209191615';
+} from './engine/records.js?v=20261209192143';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209191615';
+} from './ui.js?v=20261209192143';
 
 let L, S;
 export function bindViews(league, state) {
@@ -45,7 +45,26 @@ function eventDates(c) {
   const [a, b] = eventSpan(c).map(d => dayDate(c.year, d));
   return a.mon === b.mon ? `${a.dom}–${b.dom} ${a.mon} ${c.year}` : `${a.dom} ${a.mon} – ${b.dom} ${b.mon} ${c.year}`;
 }
+/** The VNL's weekly pool hosts, week by week. */
+function vnlHostsCard(c) {
+  if (c.type !== 'nationsleague' || !c.weekHosts || c.host) return '';
+  const spec = (c.format.stages || []).find(s => s.type === 'weeks');
+  const day0 = c.start;
+  const cell = (h, wi, pi) => {
+    if (!h) { const m = c.matches.find(x => x.stage === `Week ${wi + 1} · Pool ${String.fromCharCode(65 + pi)}`); return m?.venue ? `${flag(m.venue.code, 20)} ${esc(m.venue.city)}` : '<span class="muted">Best-ranked team in the pool</span>'; }
+    const plays = c.entrants.includes(h.code) && !/Hong Kong|Macau/.test(h.city);
+    return `${flag(h.code, 20)} <b>${esc(h.city)}</b>, ${esc(N(h.code)?.name || h.code)}${plays ? '' : ' <small class="muted">(neutral)</small>'}`;
+  };
+  return `<section class="card"><h2>Host cities</h2>
+    <div class="table-wrap"><table class="office-table"><thead><tr><th>Week</th>${c.weekHosts[0].map((_, i) => `<th>Pool ${String.fromCharCode(65 + i)}</th>`).join('')}</tr></thead><tbody>
+    ${c.weekHosts.map((wk, wi) => `<tr><td class="b">Week ${wi + 1}<br><small class="muted">${dayLabel(c.year, day0 + wi * (spec?.every || 7), { weekday: false })}</small></td>${wk.map((h, pi) => `<td>${cell(h, wi, pi)}</td>`).join('')}</tr>`).join('')}
+    <tr><td class="b">Finals</td><td colspan="${c.weekHosts[0].length}">${c.finalsHost || c.finalsVenueCode ? flag(c.finalsHost || c.finalsVenueCode, 20) : ''} <b>${esc(c.finalsCity || '')}</b></td></tr>
+    </tbody></table></div>
+    <p class="small muted">${c.weekHosts.flat().some(h => h?.real) ? 'The real host cities of this season. ' : ''}A host nation that plays is drawn into its own pool; the Philippines, Hong Kong and Macau host without a team of their own.</p></section>`;
+}
+
 function hostLine(c) {
+  if (c.type === 'nationsleague' && c.weekHosts && !c.host) { const hs = c.weekHosts.flat().filter(Boolean); return `${new Set(hs.map(h => h.city)).size} host cities in ${new Set(hs.map(h => h.code + (/Hong Kong|Macau/.test(h.city) ? h.city : ''))).size} countries · Finals in ${esc(c.finalsCity || N(c.finalsHost)?.city || '')}`; }
   if ((c.type === 'nationsleague' || c.type === 'nlgroup') && isStaged(c)) return `${c.host ? `${esc(c.city)}, ${esc(N(c.host).name)} · ` : 'Host cities around the world · '}Finals in ${esc(c.finalsCity || N(c.finalsHost)?.city || '')}`;
   if (c.type === 'nationsleague' && c.poolHosts) return `${[...new Set(c.poolHosts.flat())].length} host cities · Finals in ${esc(N(c.finalsHost)?.city || '')}`;
   if (c.type === 'friendly') return 'Various venues';
@@ -549,7 +568,7 @@ export function comp(id) {
   else if (tab === 'playoffs') body = playoffCard(c);
   else if (tab === 'draw') body = compDraw(c);
   else if (tab === 'format') body = compFormat(c) + (!isStaged(c) && [2, 4, 8, 16, 32].includes(c.format.koSize) && c.format.groups ? bracketBuilder(c) : '');
-  else body = compOverview(c);
+  else body = compOverview(c) + vnlHostsCard(c);
   const isCur = c.year === L.year;
   return `
   <section class="feature small" style="--ec:${EVENT_COLORS[c.type]}">
@@ -591,7 +610,7 @@ function compOverview(c) {
   const champ = c.status === 'done' ? c.placements[0] : null;
   const fin = c.matches.find(m => m.stage === 'Final' && m.result);
   const qkey = (c.type === 'worldcup' ? 'WC' : 'OG') + c.year;
-  const notes = L.qualificationNotes?.[qkey] || {};
+  const notes = ['worldcup', 'olympics'].includes(c.type) ? L.qualificationNotes?.[qkey] || {} : {};
   const formatText = isStaged(c)
     ? `The format, as the FIVB plays it today:<ul class="stage-list">${describeStages(c)}</ul>`
     : c.format.pools
@@ -615,7 +634,7 @@ function compOverview(c) {
   ${champ && !isQual(c) ? `<section class="champion" style="--tc:${teamColors(champ).main}"><div class="ch-flag">${flag(champ, 132)}</div><div class="ch-text"><small>${esc(c.name)} champion</small><h2>${esc(N(champ).name)}</h2><p>${fin ? `Won the gold medal game ${Math.max(fin.result.away, fin.result.home)}–${Math.min(fin.result.away, fin.result.home)} against ${esc(N(c.placements[1]).name)}` : `Runner-up: ${esc(N(c.placements[1]).name)}`}${c.placements[2] ? ` · Bronze: ${esc(N(c.placements[2]).name)}` : ''}</p></div>${trophy(c.type, 96)}</section>` : ''}
   <div class="ov-grid">
     <section class="card"><h2>Format</h2><p>${formatText}${qualText}</p>${canEdit(c) && c.type !== 'friendly' ? '<p class="small"><a href="#" data-act="comp-tab" data-tab="format">Change the format →</a></p>' : ''}
-      <p class="small muted">World ranking weight: ×${L.settings.importance[c.type].group} in ${c.format.pools ? 'the preliminary round' : 'groups'}, ×${L.settings.importance[c.type].ko} in knockouts. Placement bonus: ${(L.settings.bonus[c.type] || []).slice(0, 4).map((b, i) => `${['1st', '2nd', '3rd', '4th'][i]} +${b}`).join(', ') || 'none'}.</p></section>
+      ${isFivb(L) ? `<p class="small muted">World ranking match weight: ${L.settings.fivbWeights[c.type] ?? 30}${(L.settings.fivbWeights[c.type] ?? 30) ? '' : ' (doesn’t count)'}.` : `<p class="small muted">World ranking weight: ×${L.settings.importance[c.type].group} in ${c.format.pools ? 'the preliminary round' : 'groups'}, ×${L.settings.importance[c.type].ko} in knockouts. Placement bonus: ${(L.settings.bonus[c.type] || []).slice(0, 4).map((b, i) => `${['1st', '2nd', '3rd', '4th'][i]} +${b}`).join(', ') || 'none'}.`}</p></section>
     ${venues || '<div></div>'}
   </div>
   ${placings}${entrants}`;

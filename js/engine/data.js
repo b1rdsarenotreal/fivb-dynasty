@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209164040';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209164040';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209172813';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209172813';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]

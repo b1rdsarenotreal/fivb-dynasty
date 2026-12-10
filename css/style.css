@@ -653,3 +653,9 @@ details.howto > div p { margin: 0 0 8px; } details.howto > div p:last-child { ma
 .bgame.bye { opacity: .85; border-style: dashed; }
 .stage-list { margin: 8px 0 0; padding-left: 20px; }
 .stage-list li { margin-bottom: 6px; }
+
+/* Teams going through from a group */
+tr.adv td { background: color-mix(in srgb, var(--good) 11%, transparent); }
+tr.adv td.pos { box-shadow: inset 4px 0 0 var(--good); }
+.badge.adv { background: var(--good); color: #fff; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; }
+.key-green { display: inline-block; width: 18px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: color-mix(in srgb, var(--good) 30%, transparent); box-shadow: inset 3px 0 0 var(--good); }

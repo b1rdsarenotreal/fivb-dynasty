@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209164040';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209164040';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209164040';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209164040';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209164040';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209164040';
+} from './engine/league.js?v=20261209172813';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209172813';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209172813';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209172813';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209172813';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209172813';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209164040';
+} from './engine/records.js?v=20261209172813';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209164040';
+} from './ui.js?v=20261209172813';
 
 let L, S;
 export function bindViews(league, state) {
@@ -636,7 +636,50 @@ function compMatches(c) {
   return `<section class="card">${keys.map(d => `<div class="day-group"><div class="day-title">${dateBlock(c.year, d)}<div><b>${dayLabel(c.year, d)}</b><small class="muted">${esc([...new Set(days[d].map(m => m.stage))].join(' · '))}</small></div></div><div class="mc-list">${dayRows(c, days[d])}</div></div>`).join('')}</section>`;
 }
 
-function standingsTable(c, gi, { cut = 0 } = {}) {
+/**
+ * Teams that go on from a group: once the next round exists, the teams actually in it;
+ * while the group is being played, the teams who would go through if it ended now
+ * (top places, the best of the next place across groups, the finals host…).
+ */
+function advancingCodes(c, gi) {
+  const stage = c.groups[gi].stage ?? 0;
+  const idx = c.groups.map((_, i) => i).filter(i => (c.groups[i].stage ?? 0) === stage);
+  const rows = idx.flatMap(i => groupStandings(L, c, i).map(r => ({ ...r, group: i })));
+  const own = new Set(c.groups[gi].teams);
+  const rec = (a, b) => b.w - a.w || (b.mp ?? 0) - (a.mp ?? 0) || (b.sr ?? 0) - (a.sr ?? 0) || (b.pr ?? 0) - (a.pr ?? 0);
+  // Decided: the teams in a later round of pools or in the knockout.
+  const later = new Set();
+  c.groups.forEach(g => { if ((g.stage ?? 0) > stage) g.teams.forEach(t => later.add(t)); });
+  c.matches.forEach(m => { if (m.ko && !m.classif) { later.add(m.away); later.add(m.home); } });
+  (c.koPlan || []).forEach(p => p.bye && later.add(p.bye));
+  if (later.size) return new Set([...own].filter(x => later.has(x)));
+  if (!c.matches.some(m => !m.ko && m.result && idx.includes(m.group))) return new Set();
+  // Projected from the current tables.
+  const froms = [];
+  if (isStaged(c)) {
+    c.format.stages.forEach((s, i) => { if (i > stage) (s.from || []).forEach(f => { if ((f.stage ?? i - 1) === stage) froms.push(f); }); });
+    if (!froms.length && !c.format.stages[stage + 1] && c.places) froms.push({ fill: c.places });
+  } else if (c.format.koSize) {
+    const g = c.groups.length, k = c.format.koSize, per = Math.floor(k / g);
+    if (c.finalsHost && c.format.hostInKO) froms.push({ host: true });
+    if (per) froms.push({ top: per });
+    if (k - per * g > 0) froms.push({ best: { pos: per + 1, n: k - per * g } });
+  } else if (c.places) froms.push({ fill: c.places });
+  const pick = new Set();
+  for (const f of froms) {
+    if (f.top) rows.filter(r => r.pos <= f.top).forEach(r => pick.add(r.code));
+    if (f.pos) rows.filter(r => r.pos === f.pos).forEach(r => pick.add(r.code));
+    if (f.winners) rows.filter(r => r.pos === 1).forEach(r => pick.add(r.code));
+    if (f.best) rows.filter(r => r.pos === f.best.pos && !pick.has(r.code)).sort(rec).slice(0, f.best.n).forEach(r => pick.add(r.code));
+    if (f.host) { const h = c.finalsHost || c.host; if (rows.some(r => r.code === h)) pick.add(h); }
+    if (f.fill) rows.filter(r => !pick.has(r.code)).sort((a, b) => a.pos - b.pos || rec(a, b)).forEach(r => { if (pick.size < f.fill) pick.add(r.code); });
+  }
+  return new Set([...own].filter(x => pick.has(x)));
+}
+const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: through to the next round (while the round is being played, those who would go through if it ended now).</p>';
+
+function standingsTable(c, gi) {
+  const adv = advancingCodes(c, gi);
   const t = groupStandings(L, c, gi);
   const cup = c.type === 'confedcup';
   const releg = c.type === 'nationsleague' && c.year >= 2018 && c.year < 2099 && L.competitions.some(x => x.id === `${c.year}-CC`) ? t.length : 0;
@@ -650,7 +693,7 @@ function standingsTable(c, gi, { cut = 0 } = {}) {
   }
   const ratio = x => (x === Infinity ? 'MAX' : x.toFixed(3));
   return `<div class="table-wrap"><table class="std"><thead><tr><th>Pos.</th><th>Nation</th><th class="num" title="Matches played">P</th><th class="num">W</th><th class="num">L</th><th class="num" title="Match points: 3 for a 3–0 or 3–1 win, 2 for a 3–2 win, 1 for a 2–3 loss">Pts</th><th class="num" title="Sets won">SW</th><th class="num" title="Sets lost">SL</th><th class="num" title="Set ratio">SR</th><th class="num" title="Points won">PW</th><th class="num" title="Points lost">PL</th><th class="num" title="Point ratio">PR</th><th>Last 5</th></tr></thead><tbody>
-    ${t.map((r, i) => `<tr class="${i + 1 === cut ? 'cutline' : ''} ${i < cut ? 'q' : ''} ${i + 1 === releg ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`).join('')}
+    ${t.map((r, i) => `<tr class="${adv.has(r.code) ? 'adv' : ''} ${i + 1 === releg ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function releg_note(c) {
@@ -679,16 +722,16 @@ function compGroups(c) {
   if (isStaged(c)) {
     const byStage = {};
     c.groups.forEach((g, gi) => (byStage[g.stage ?? 0] ||= []).push(gi));
-    return Object.keys(byStage).sort((a, b) => b - a).map(st => `<div class="${byStage[st].length > 1 ? 'groups' : ''}">${byStage[st].map(gi => `<section class="card"><h2>${esc(c.groups[gi].name)}</h2>${standingsTable(c, gi, { cut: stageCut(c, gi) })}${c.groups[gi].carryFrom ? '<p class="small muted">Includes results carried over from the earlier round between teams in this pool.</p>' : ''}${c.format.pools && gi === 0 ? `<p class="small"><span class="key-gold"></span> Above the gold line: through to the Finals.${releg_note(c)}</p>` : ''}</section>`).join('')}</div>`).join('')
-      + '<p class="small muted">Ranked by wins, then match points, set ratio and point ratio. Latest round first.</p>';
+    return Object.keys(byStage).sort((a, b) => b - a).map(st => `<div class="${byStage[st].length > 1 ? 'groups' : ''}">${byStage[st].map(gi => `<section class="card"><h2>${esc(c.groups[gi].name)}</h2>${standingsTable(c, gi)}${c.groups[gi].carryFrom ? '<p class="small muted">Includes results carried over from the earlier round between teams in this pool.</p>' : ''}${c.format.pools && gi === 0 && releg_note(c) ? `<p class="small">${releg_note(c)}</p>` : ''}</section>`).join('')}</div>`).join('')
+      + ADV_NOTE + '<p class="small muted">Ranked by wins, then match points, set ratio and point ratio. Latest round first.</p>';
   }
   const cut = c.format.pools ? c.format.koSize : Math.max(1, Math.floor((c.format.koSize || 0) / Math.max(1, c.groups.length)));
   if (c.type === 'confedcup' && c.groups.length > 1) return `<div class="groups">${c.groups.map((g, gi) => `<section class="card"><h2>${esc(divName(c))} · ${esc(g.name)}</h2>${standingsTable(c, gi)}</section>`).join('')}</div>
     <p class="small"><span class="key-gold"></span> Top ${c.format.koSize / 2} of each group into the knockout${c.places ? ` (${c.division === 0 ? `the top ${c.places} go to the Challenger Cup` : `the top ${c.places === 1 ? 'nation is' : `${c.places} are`} promoted`})` : ''}${c.down ? ' <span class="key-red"></span> The last-placed nation in each group is relegated' : ''}. <a href="#" data-act="comp-tab" data-tab="bracket">Knockout →</a></p>
     <p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
   if (c.type === 'confedcup') return `<section class="card"><h2>${esc(divName(c))} table</h2>${standingsTable(c, 0)}<p class="small"><span class="key-gold"></span> ${c.division === 0 ? 'To the Challenger Cup' : 'Promoted'}${c.down ? ' <span class="key-red"></span> Relegated' : ''}</p></section><p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
-  return `<div class="${c.groups.length > 1 ? 'groups' : ''}">${c.groups.map((g, gi) => `<section class="card"><h2>${esc(g.name)}</h2>${standingsTable(c, gi, { cut })}${c.format.pools ? `<p class="small"><span class="key-gold"></span> Above the gold line: through to the Finals.${releg_note(c)}</p>` : ''}</section>`).join('')}</div>
-    <p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
+  return `<div class="${c.groups.length > 1 ? 'groups' : ''}">${c.groups.map((g, gi) => `<section class="card"><h2>${esc(g.name)}</h2>${standingsTable(c, gi)}${c.format.pools && releg_note(c) ? `<p class="small">${releg_note(c)}</p>` : ''}</section>`).join('')}</div>
+    ${ADV_NOTE}<p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
 }
 
 function compQual(c) {

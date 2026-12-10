@@ -1,23 +1,23 @@
 // Page views for the federation. Each returns an HTML string for #app.
-import { confedInfo, confedShort, generateYear, confedHost, 
+import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209201429';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209201429';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209201429';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209201429';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209201429';
-import { realHost } from './engine/era.js?v=20261209201429';
-import { bindLeague } from './ui.js?v=20261209201429';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209201429';
+} from './engine/league.js?v=20261209201842';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209201842';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209201842';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209201842';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209201842';
+import { realHost } from './engine/era.js?v=20261209201842';
+import { bindLeague } from './ui.js?v=20261209201842';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209201842';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209201429';
+} from './engine/records.js?v=20261209201842';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209201429';
+} from './ui.js?v=20261209201842';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1510,6 +1510,7 @@ export function office(tab = 'tournaments') {
           <li><b>Groups, then playoffs:</b> whole rows of group finishers qualify (every winner, then every runner-up…) as far as the places go; the rest are decided by one-match playoffs between twice as many of the next-best nations (1 v 8, 2 v 7…, kept apart from their own group), all on one day at the championship's host, ${PLAYOFF_TRAVEL_DAYS} clear travel days after the groups.</li>
           <li><b>Groups + playoff:</b> one host for the whole event. After the groups, the top nations play a knockout and its winners take the places (needs 1, 2, 4 or 8 places; otherwise it falls back to groups only).</li></ul>
           <p>Members that have left, and the first edition, are filled by world ranking.</p>`, 'The formats')}
+        ${!isConfedYear(L.year) && qualWindowPassed(L) ? `<p class="small hint">This season’s qualifying window (January–February) has passed: qualifiers you add now are played in January–February ${L.year + 1}, before the ${L.year + 1} championships.</p>` : ''}
         ${saveBar('save-confedqual', 'Save qualifying rules')}
       </section>`;
     },
@@ -1566,7 +1567,7 @@ export function office(tab = 'tournaments') {
       const majors = majorKeys(L.year, 16);
       const allNations = Object.values(L.nations).sort((a, b) => a.name.localeCompare(b.name));
       const dateOf = d => new Date(Date.UTC(L.year, 0, d)).toISOString().slice(5, 10);
-      const WINDOW_NAMES = { confedcup: 'Continental Nations Leagues', confedqualSameYear: 'Spring championship qualifiers', confed: 'Confederation championships', confedqual: 'Qualifiers for next year' };
+      const WINDOW_NAMES = { confedcup: 'Continental Nations Leagues', confedqualSameYear: 'Qualifiers in the championship year', confed: 'Confederation championships', confedqual: 'Qualifiers for next year' };
       return `<section class="card"><div class="card-head"><h2>World Championship &amp; Olympic hosts</h2></div>
         <p class="small muted">Left on “Award automatically”, a host is chosen a year ahead (not from the last host's confederation). Hosts qualify automatically; a tournament that has started can't change host.</p>
         <div class="table-wrap"><table class="office-table"><thead><tr><th>Edition</th><th>Host nation</th><th>Host city</th><th></th></tr></thead><tbody>

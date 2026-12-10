@@ -5,7 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { editEvent, refreshConfedQuals, mergeAmericas } from '../js/engine/league.js';
+import { editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -267,5 +267,19 @@ for (const gender of ['men', 'women']) {
   while (L.year < 2004) { advanceYear(L); simulate(L, 'year'); }
   const og = Object.values(L.qualificationNotes.OG2004);
   ok(['CEV', 'AVC', 'PAVC', 'CAVB'].every(k => og.some(v => v.startsWith(k + ' #'))), 'Olympic continental places from the Office');
+}
+{
+  // Qualifying added after this season's window: played in January-February of the championship year.
+  const L = createLeague(5, 'men');
+  for (let i = 0; i < 8; i++) simulate(L, 'week');
+  ok(qualWindowPassed(L), 'qualifying window has passed');
+  L.settings.confedQual.AS = { size: 12, direct: 6, format: 'groups' };
+  refreshConfedQuals(L, ['AS'], { force: true });
+  ok(!L.competitions.some(c => c.id === '2000-CQ-AS'), 'no qualifier squeezed in mid-season');
+  simulate(L, 'year'); advanceYear(L);
+  const q = L.competitions.find(c => c.id === '2001-CQ-AS');
+  ok(q && q.start >= 20 && q.start <= 50 && q.places === 6 && q.qualifiesFor === '2001-CF-AS', 'qualifiers in January-February 2001');
+  simulate(L, 'year');
+  ok(L.competitions.find(c => c.id === '2001-CF-AS').entrants.length === 12, '12-team Asian Championship');
 }
 console.log(`ok — ${checks} checks`);

@@ -4,7 +4,7 @@
 import {
   COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear,
   worldChamp, olympics, continental, euroDirect, confedYearBefore, genderWord, majorName, nextOlympics,
-} from './editions.js?v=20261209201429';
+} from './editions.js?v=20261209201842';
 
 export { COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear, confedYearBefore, genderWord, majorName, nextOlympics };
 
@@ -71,7 +71,7 @@ export const VB_EVENT_DAYS = {
 export const VB_EVENT_WINDOWS = {
   ccqual: [85, 108],
   confedcup: [128, 160], // continental Nations Leagues: May – early June, before the Challenger Cup
-  confedqualSameYear: [100, 125],
+  confedqualSameYear: [20, 50], // qualifiers in the championship year itself: January – February
   confed: [228, 258], // continental championships: late August – September
   confedqual: [14, 45], // European Championship qualifiers: January – February
   wcq: [96, 128], // World Championship qualifiers: April – May, the year before

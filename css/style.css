@@ -5,7 +5,7 @@
    LAYOUT: masthead + white nav strip; each page opens with a feature band or title line, then cards. */
 :root {
   --bg: #f1f2f7; --panel: #ffffff; --panel-2: #f6f7fb; --ink: #14122e; --muted: #5d6078;
-  --line: #dcdeea; --accent: #1f5fbf; --gold: #ffc23d; --gold-ink: #2a1f00; --good: #14804a; --bad: #c8233a;
+  --line: #dcdeea; --accent: #1f5fbf; --gold: #ffc23d; --gold-ink: #2a1f00; --good: #14804a; --bad: #c8233a; --po: #d9700f;
   --chip: #e6ebf3; --board: #0b2447; --board-2: #19376d; --board-ink: #e8e8f6; --board-muted: #a3a5cc;
   --primary: var(--board); --primary-ink: #fff;
   --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Barlow', system-ui, sans-serif;
@@ -16,13 +16,13 @@
   :root:not([data-theme="light"]) {
     --bg: #0d0c1f; --panel: #17152f; --panel-2: #1d1b3a; --ink: #ecebfa; --muted: #9c9dbd; --line: #2c2a52;
     --accent: #9fb0ff; --chip: #24224a; --board: #08071a; --board-2: #1b1846; --primary: var(--gold); --primary-ink: #1b1400;
-    --good: #5fd396; --bad: #ff7b8c; --shadow: none; color-scheme: dark;
+    --good: #5fd396; --bad: #ff7b8c; --po: #ffa24d; --shadow: none; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
   --bg: #0d0c1f; --panel: #17152f; --panel-2: #1d1b3a; --ink: #ecebfa; --muted: #9c9dbd; --line: #2c2a52;
   --accent: #9fb0ff; --chip: #24224a; --board: #08071a; --board-2: #1b1846; --primary: var(--gold); --primary-ink: #1b1400;
-  --good: #5fd396; --bad: #ff7b8c; --shadow: none; color-scheme: dark;
+  --good: #5fd396; --bad: #ff7b8c; --po: #ffa24d; --shadow: none; color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.45 var(--body); font-variant-numeric: tabular-nums; }
@@ -657,6 +657,9 @@ details.howto > div p { margin: 0 0 8px; } details.howto > div p:last-child { ma
 /* Teams going through from a group */
 tr.adv td { background: color-mix(in srgb, var(--good) 11%, transparent); }
 tr.adv td.pos { box-shadow: inset 4px 0 0 var(--good); }
+tr.po td { background: color-mix(in srgb, var(--po) 13%, transparent); }
+tr.po td.pos { box-shadow: inset 4px 0 0 var(--po); }
+.key-po { display: inline-block; width: 18px; height: 10px; border-radius: 2px; vertical-align: middle; margin: 0 6px 0 10px; background: color-mix(in srgb, var(--po) 30%, transparent); box-shadow: inset 3px 0 0 var(--po); }
 .badge.adv { background: var(--good); color: #fff; font-size: 10.5px; padding: 1px 6px; border-radius: 4px; vertical-align: 1px; }
 .key-green { display: inline-block; width: 18px; height: 10px; border-radius: 2px; vertical-align: middle; margin-right: 6px; background: color-mix(in srgb, var(--good) 30%, transparent); box-shadow: inset 3px 0 0 var(--good); }
 

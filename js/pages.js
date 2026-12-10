@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209174451';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209174451';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209174451';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209174451';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209174451';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209174451';
+} from './engine/league.js?v=20261209184743';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209184743';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209184743';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209184743';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209184743';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209184743';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209174451';
+} from './engine/records.js?v=20261209184743';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209174451';
+} from './ui.js?v=20261209184743';
 
 let L, S;
 export function bindViews(league, state) {
@@ -515,7 +515,7 @@ function qualPlanText(plan) {
   if (!plan.places) return plan.pool ? `The top ${plan.size} by world ranking (host included) go straight in; the other ${plan.pool} don't take part. To give them qualifiers, set fewer automatic places than the field.` : `Everyone goes straight in (${plan.direct} nations); no qualifiers.`;
   if (plan.format === 'playoffs') {
     const rowName = ['', 'group winners', 'top 2 in each group', 'top 3 in each group', 'top 4 in each group'][plan.rows] || `top ${plan.rows} in each group`;
-    return `${plan.direct} straight in · ${plan.pool} play qualifiers in ${plan.groups} group${plan.groups === 1 ? '' : 's'} for ${plan.places} place${plan.places === 1 ? '' : 's'}: ${plan.rows ? `${rowName} qualify (${plan.groupPlaces})` : 'no one qualifies on group finish alone'}${plan.playoffPlaces ? `${plan.rows ? ', then ' : '; '}${plan.playoffSize} nations play best-of-three playoffs for the last ${plan.playoffPlaces}` : ''}`;
+    return `${plan.direct} straight in · ${plan.pool} play qualifiers in ${plan.groups} group${plan.groups === 1 ? '' : 's'} for ${plan.places} place${plan.places === 1 ? '' : 's'}: ${plan.rows ? `${rowName} qualify (${plan.groupPlaces})` : 'no one qualifies on group finish alone'}${plan.playoffPlaces ? `${plan.rows ? ', then ' : '; '}${plan.playoffSize} nations play one-match playoffs for the last ${plan.playoffPlaces}` : ''}`;
   }
   return `${plan.direct} straight in · ${plan.pool} play qualifiers in ${plan.groups} group${plan.groups === 1 ? '' : 's'}${plan.format === 'playoff' ? ` then a ${plan.koSize}-nation playoff` : ''} for ${plan.places} place${plan.places === 1 ? '' : 's'}`;
 }
@@ -641,22 +641,33 @@ function compMatches(c) {
  * while the group is being played, the teams who would go through if it ended now
  * (top places, the best of the next place across groups, the finals host…).
  */
+/** A stage that is a playoff round (two-team crossover pools) rather than the main draw. */
+const isPlayoffStage = s => !!s && s.type !== 'ko' && (s.layout === 'pairs23' || /play-?off/i.test(s.name || ''));
+
+/**
+ * Who goes through from group `gi`: `adv` (green) go straight through; `po` (orange)
+ * get a second chance in a playoff round. Projected from the tables until decided.
+ */
 function advancingCodes(c, gi) {
   const stage = c.groups[gi].stage ?? 0;
   const idx = c.groups.map((_, i) => i).filter(i => (c.groups[i].stage ?? 0) === stage);
   const rows = idx.flatMap(i => groupStandings(L, c, i).map(r => ({ ...r, group: i })));
   const own = new Set(c.groups[gi].teams);
+  const mine = s => new Set([...own].filter(x => s.has(x)));
   const rec = (a, b) => b.w - a.w || (b.mp ?? 0) - (a.mp ?? 0) || (b.sr ?? 0) - (a.sr ?? 0) || (b.pr ?? 0) - (a.pr ?? 0);
-  // Decided: the teams in a later round of pools or in the knockout.
-  const later = new Set();
-  c.groups.forEach(g => { if ((g.stage ?? 0) > stage) g.teams.forEach(t => later.add(t)); });
-  c.matches.forEach(m => { if (m.ko && !m.classif) { later.add(m.away); later.add(m.home); } });
-  (c.koPlan || []).forEach(p => p.bye && later.add(p.bye));
-  if (later.size) return new Set([...own].filter(x => later.has(x)));
+  // Qualifying groups with playoffs: whole rows qualify, the next nations play off.
+  if (c.format.playoffs && c.places) {
+    if (c.playoff) return { adv: mine(new Set(c.playoff.direct)), po: mine(new Set(c.playoff.ties.flatMap(t => [t.hi, t.lo]))) };
+    const pp = playoffPlan(c.places, c.groups.length);
+    const byRow = r => (a, b) => a.pos - b.pos || (b.pct ?? 0) - (a.pct ?? 0) || (b.rd ?? 0) - (a.rd ?? 0);
+    const adv = new Set(rows.filter(r => r.pos <= pp.rows).map(r => r.code));
+    const po = new Set(rows.filter(r => r.pos > pp.rows).sort(byRow()).slice(0, pp.size).map(r => r.code));
+    return { adv: mine(adv), po: mine(po) };
+  }
   // Projected from the current tables.
   const froms = [];
   if (isStaged(c)) {
-    c.format.stages.forEach((s, i) => { if (i > stage) (s.from || []).forEach(f => { if ((f.stage ?? i - 1) === stage) froms.push(f); }); });
+    c.format.stages.forEach((s, i) => { if (i > stage) (s.from || []).forEach(f => { if ((f.stage ?? i - 1) === stage) froms.push({ ...f, po: isPlayoffStage(s) }); }); });
     if (!froms.length && !c.format.stages[stage + 1] && c.places) froms.push({ fill: c.places });
   } else if (c.format.koSize) {
     const g = c.groups.length, k = c.format.koSize, per = Math.floor(k / g);
@@ -664,21 +675,33 @@ function advancingCodes(c, gi) {
     if (per) froms.push({ top: per });
     if (k - per * g > 0) froms.push({ best: { pos: per + 1, n: k - per * g } });
   } else if (c.places) froms.push({ fill: c.places });
-  const pick = new Set();
+  const pick = new Set(), po = new Set();
+  const taken = code => pick.has(code) || po.has(code);
   for (const f of froms) {
-    if (f.top) rows.filter(r => r.pos <= f.top).forEach(r => pick.add(r.code));
-    if (f.pos) rows.filter(r => r.pos === f.pos).forEach(r => pick.add(r.code));
-    if (f.winners) rows.filter(r => r.pos === 1).forEach(r => pick.add(r.code));
-    if (f.best) rows.filter(r => r.pos === f.best.pos && !pick.has(r.code)).sort(rec).slice(0, f.best.n).forEach(r => pick.add(r.code));
-    if (f.host) { const h = c.finalsHost || c.host; if (rows.some(r => r.code === h)) pick.add(h); }
-    if (f.fill) rows.filter(r => !pick.has(r.code)).sort((a, b) => a.pos - b.pos || rec(a, b)).forEach(r => { if (pick.size < f.fill) pick.add(r.code); });
+    const to = f.po ? po : pick;
+    if (f.top) rows.filter(r => r.pos <= f.top).forEach(r => to.add(r.code));
+    if (f.pos) rows.filter(r => r.pos === f.pos).forEach(r => to.add(r.code));
+    if (f.winners) rows.filter(r => r.pos === 1).forEach(r => to.add(r.code));
+    if (f.best) rows.filter(r => r.pos === f.best.pos && !taken(r.code)).sort(rec).slice(0, f.best.n).forEach(r => to.add(r.code));
+    if (f.host) { const h = c.finalsHost || c.host; if (rows.some(r => r.code === h)) to.add(h); }
+    if (f.fill) rows.filter(r => !taken(r.code)).sort((a, b) => a.pos - b.pos || rec(a, b)).forEach(r => { if (to.size < f.fill) to.add(r.code); });
   }
-  return new Set([...own].filter(x => pick.has(x)));
+  for (const x of pick) po.delete(x);
+  // Decided: who is already in a later round (a playoff round, or pools or the knockout).
+  const stages = isStaged(c) ? c.format.stages : [];
+  const later = new Set(), laterPo = new Set();
+  c.groups.forEach(g => { if ((g.stage ?? 0) > stage) g.teams.forEach(t => (isPlayoffStage(stages[g.stage]) ? laterPo : later).add(t)); });
+  c.matches.forEach(m => { if (m.ko && !m.classif) { later.add(m.away); later.add(m.home); } });
+  (c.koPlan || []).forEach(p => p.bye && later.add(p.bye));
+  for (const t of laterPo) later.delete(t); // through a playoff, not straight from here
+  const adv = later.size ? later : pick, poOut = laterPo.size ? laterPo : po;
+  for (const t of poOut) adv.delete(t);
+  return { adv: mine(adv), po: mine(poOut) };
 }
-const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: the qualifying places. While a round is being played they show who would go through if it ended now; once the next round is drawn, who actually went through.</p>';
+const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: straight through. <span class="key-po"></span> Orange: into a playoff for a place. While a round is being played they show where teams would go if it ended now; once the next round is drawn, where they actually went.</p>';
 
 function standingsTable(c, gi) {
-  const adv = advancingCodes(c, gi);
+  const { adv, po } = advancingCodes(c, gi);
   const t = groupStandings(L, c, gi);
   const cup = c.type === 'confedcup';
   const releg = c.type === 'nationsleague' && c.year >= 2018 && c.year < 2099 && L.competitions.some(x => x.id === `${c.year}-CC`) ? t.length : 0;
@@ -692,7 +715,7 @@ function standingsTable(c, gi) {
   }
   const ratio = x => (x === Infinity ? 'MAX' : x.toFixed(3));
   return `<div class="table-wrap"><table class="std"><thead><tr><th>Pos.</th><th>Nation</th><th class="num" title="Matches played">P</th><th class="num">W</th><th class="num">L</th><th class="num" title="Match points: 3 for a 3–0 or 3–1 win, 2 for a 3–2 win, 1 for a 2–3 loss">Pts</th><th class="num" title="Sets won">SW</th><th class="num" title="Sets lost">SL</th><th class="num" title="Set ratio">SR</th><th class="num" title="Points won">PW</th><th class="num" title="Points lost">PL</th><th class="num" title="Point ratio">PR</th><th>Last 5</th></tr></thead><tbody>
-    ${t.map((r, i) => `<tr class="${adv.has(r.code) ? 'adv' : ''} ${i + 1 === releg ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`).join('')}
+    ${t.map((r, i) => `<tr class="${adv.has(r.code) ? 'adv' : po.has(r.code) ? 'po' : ''} ${i + 1 === releg ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`).join('')}
   </tbody></table></div>`;
 }
 function releg_note(c) {
@@ -738,7 +761,7 @@ function compQual(c) {
   if (c.places && c.type !== 'confed') {
     const tgt = qualTarget(c);
     return `<section class="card"><h2>${c.places} place${c.places === 1 ? '' : 's'} in the ${esc(tgt)}</h2>
-      <p>${c.type === 'lcq' ? `The best nations not yet qualified from each confederation championship (${Object.entries(lcqPlan(L, c.qualifiesFor).per).filter(([, v]) => v).map(([k, v]) => `${v} from ${esc(L.confeds.find(x => x.id === k)?.short || k)}`).join(', ')}) play for the last ${c.places === 1 ? 'place' : `${c.places} places`}${c.format.koSize ? `: the top of each group go into the knockout${c.places === 1 ? ' and the winner qualifies' : c.places === 2 ? ', and the finalists qualify' : ''}` : ': the top of the group qualifies'}.` : c.format.playoffs ? `${(p => `${p.rows ? `${p.rows === 1 ? 'Group winners' : `The top ${p.rows} in each group`} qualify` : 'Nobody qualifies on group finish alone'}${p.left ? `${p.rows ? ', then ' : '; '}${p.size} nations play best-of-three playoffs for the last ${p.left === 1 ? 'place' : `${p.left} places`}` : ''}`)(playoffPlan(c.places, c.format.groups))}. <a href="#" data-act="comp-tab" data-tab="playoffs">Playoffs →</a>` : c.format.koSize ? `Group winners meet in a final; the winner qualifies.` : `Group winners${c.places > c.format.groups ? ', then the best runners-up,' : ''} qualify.`}</p>
+      <p>${c.type === 'lcq' ? `The best nations not yet qualified from each confederation championship (${Object.entries(lcqPlan(L, c.qualifiesFor).per).filter(([, v]) => v).map(([k, v]) => `${v} from ${esc(L.confeds.find(x => x.id === k)?.short || k)}`).join(', ')}) play for the last ${c.places === 1 ? 'place' : `${c.places} places`}${c.format.koSize ? `: the top of each group go into the knockout${c.places === 1 ? ' and the winner qualifies' : c.places === 2 ? ', and the finalists qualify' : ''}` : ': the top of the group qualifies'}.` : c.format.playoffs ? `${(p => `${p.rows ? `${p.rows === 1 ? 'Group winners' : `The top ${p.rows} in each group`} qualify` : 'Nobody qualifies on group finish alone'}${p.left ? `${p.rows ? ', then ' : '; '}${p.size} nations play one-match playoffs for the last ${p.left === 1 ? 'place' : `${p.left} places`}` : ''}`)(playoffPlan(c.places, c.format.groups))}. <a href="#" data-act="comp-tab" data-tab="playoffs">Playoffs →</a>` : c.format.koSize ? `Group winners meet in a final; the winner qualifies.` : `Group winners${c.places > c.format.groups ? ', then the best runners-up,' : ''} qualify.`}</p>
       ${c.status === 'done' ? `<h3>Qualified</h3><div class="flag-grid">${c.qualified.map(code => `<a class="fcell" href="#nation-${code}">${flag(code, 48)}<b>${esc(N(code).name)}</b><small>#${worldRank(code)}</small></a>`).join('')}</div>` : '<p class="muted">Decided when this event ends.</p>'}
       ${c.direct?.length && c.type === 'confedqual' && c.directBy ? `<h3 style="margin-top:16px">Already in (${c.direct.length})</h3><div class="road-rows">${directRows(c, (code, note) => `<a class="qchip in" href="#nation-${code}" title="${esc(N(code).name)}${note ? ' · ' + note : ''}">${flag(code, 20)}${esc(code)}${note ? ` <small class="muted">${esc(note.split(' ')[0])}</small>` : ''}</a>`)}</div>`
         : c.direct?.length && c.type !== 'challenger' ? `<h3 style="margin-top:16px">Already in by ranking (${c.direct.length})</h3><div class="road-picks">${c.direct.map(code => `<a class="qchip in" href="#nation-${code}">${flag(code, 20)}${esc(code)}</a>`).join('')}</div>` : ''}</section>`;
@@ -955,20 +978,20 @@ const templateKeyOf = c => (c.type === 'confed' || c.type === 'confedqual' ? `${
 function playoffCard(c) {
   const g = c.format.groups;
   const pp = playoffPlan(c.places, g);
-  const rule = `${pp.rows ? `${['', 'Every group winner', 'The top 2 in every group', 'The top 3 in every group'][pp.rows] || `The top ${pp.rows} in every group`} qualif${pp.rows === 1 ? 'ies' : 'y'} (${pp.direct} place${pp.direct === 1 ? '' : 's'}).` : ''} ${pp.left ? `The last ${pp.left === 1 ? 'place goes' : `${pp.left} places go`} to best-of-three playoff series between the next ${pp.size} nations, ranked by their group record${pp.size > 2 ? ` (1 v ${pp.size}, 2 v ${pp.size - 1}…)` : ''}. They start ${PLAYOFF_TRAVEL_DAYS} clear days after the group stage, so teams can travel. Games 1 and 2 are a doubleheader at the higher seed's home; game 3, if needed, is the next day.` : 'No playoffs are needed: the places divide evenly between the groups.'}`;
+  const rule = `${pp.rows ? `${['', 'Every group winner', 'The top 2 in every group', 'The top 3 in every group'][pp.rows] || `The top ${pp.rows} in every group`} qualif${pp.rows === 1 ? 'ies' : 'y'} (${pp.direct} place${pp.direct === 1 ? '' : 's'}).` : ''} ${pp.left ? `The last ${pp.left === 1 ? 'place goes' : `${pp.left} places go`} to one-match playoffs between the next ${pp.size} nations, ranked by their group record${pp.size > 2 ? ` (1 v ${pp.size}, 2 v ${pp.size - 1}…)` : ''}. All are played on one day, ${PLAYOFF_TRAVEL_DAYS} clear days after the group stage, at the championship's host.` : 'No playoffs are needed: the places divide evenly between the groups.'}`;
   if (!c.playoff) return `<section class="card"><h2>Playoffs</h2><p>${rule}</p><p class="muted">The playoff series are set once the group stage ends.</p></section>`;
   const chip = code => `<a class="qchip in" href="#nation-${code}">${flag(code, 20)}${esc(code)}</a>`;
   const ties = c.playoff.ties.map((t, i) => {
     const w = seriesScore(c, t);
     const games = t.games.map(id => c.matches.find(m => m.id === id));
     const row = code => `<div class="bg-row ${t.winner === code ? 'won' : t.winner ? 'lost' : ''}"><span class="team">${flag(code, 24)}<span class="seed">${esc(c.seedTags?.[code] || '')}</span><a class="team-link" href="#nation-${code}">${esc(N(code).name)}</a></span><span class="bg-r">${w[code]}</span></div>`;
-    return `<div class="series"><div class="bgame"><div class="bg-head"><span>Playoff ${i + 1}${t.winner ? ' · ' + esc(N(t.winner).name) + ' qualify' : ''}</span><span>${dayLabel(c.year, c.playoff.day, { weekday: false })} · ${esc(N(t.hi).city)}</span></div>${row(t.hi)}${row(t.lo)}</div>
-      <div class="series-games">${games.map(m => `<a href="#" data-act="box" data-id="${m.id}" class="sg ${m.result ? '' : 'tbd'}"><small>Game ${m.series.game}</small><b>${m.result ? `${m.result.home}–${m.result.away}` : dayLabel(c.year, m.day, { weekday: false })}</b></a>`).join('')}${games.length === 2 && !t.winner ? '<span class="sg tbd"><small>Game 3</small><b>if needed</b></span>' : ''}</div></div>`;
+    return `<div class="series"><div class="bgame"><div class="bg-head"><span>Playoff ${i + 1}${t.winner ? ' · ' + esc(N(t.winner).name) + ' qualify' : ''}</span><span>${dayLabel(c.year, c.playoff.day, { weekday: false })} · ${esc(t.single && c.playoff.venue ? c.playoff.venue.city : N(t.hi).city)}</span></div>${row(t.hi)}${row(t.lo)}</div>
+      <div class="series-games">${games.map(m => `<a href="#" data-act="box" data-id="${m.id}" class="sg ${m.result ? '' : 'tbd'}"><small>${t.single ? 'Match' : `Game ${m.series.game}`}</small><b>${m.result ? `${m.result.home}–${m.result.away}` : dayLabel(c.year, m.day, { weekday: false })}</b></a>`).join('')}${games.length === 2 && !t.winner ? '<span class="sg tbd"><small>Game 3</small><b>if needed</b></span>' : ''}</div></div>`;
   }).join('');
   return `<section class="card"><h2>Playoffs</h2><p class="small muted">${rule}</p>
     ${c.playoff.direct.length ? `<h3>Qualified from the groups</h3><div class="road-picks" style="margin-bottom:14px">${c.playoff.direct.map(chip).join('')}</div>` : ''}
     <div class="series-grid">${ties || '<p class="muted">No playoffs this time.</p>'}</div>
-    <p class="small muted">Game scores are shown with the host (the higher seed) first.</p></section>`;
+    <p class="small muted">Scores are shown with the higher seed first.</p></section>`;
 }
 
 // ---------- Confederation Cups ----------
@@ -1409,7 +1432,7 @@ export function office(tab = 'tournaments') {
         <div class="opts">${optToggle('st-askhosts', s.askHosts !== false, 'Choose championship hosts myself', 'You’re asked before each confederation’s qualifying begins, so the host can take an automatic place. Otherwise the federation picks.')}</div>
         ${howItWorks(`<ul class="explain">
           <li><b>Groups only:</b> groups of about four, each at the home of its top-ranked nation. Group winners qualify, then the best runners-up if more places are left.</li>
-          <li><b>Groups, then playoffs:</b> whole rows of group finishers qualify (every winner, then every runner-up…) as far as the places go; the rest are decided by best-of-three series between twice as many of the next-best nations (1 v 8, 2 v 7…, kept apart from their own group). After the groups there are ${PLAYOFF_TRAVEL_DAYS} clear travel days; games 1 and 2 are a doubleheader at the higher seed's home, with game 3 the next day if needed.</li>
+          <li><b>Groups, then playoffs:</b> whole rows of group finishers qualify (every winner, then every runner-up…) as far as the places go; the rest are decided by one-match playoffs between twice as many of the next-best nations (1 v 8, 2 v 7…, kept apart from their own group), all on one day at the championship's host, ${PLAYOFF_TRAVEL_DAYS} clear travel days after the groups.</li>
           <li><b>Groups + playoff:</b> one host for the whole event. After the groups, the top nations play a knockout and its winners take the places (needs 1, 2, 4 or 8 places; otherwise it falls back to groups only).</li></ul>
           <p>Members that have left, and the first edition, are filled by world ranking.</p>`, 'The formats')}
         ${saveBar('save-confedqual', 'Save qualifying rules')}

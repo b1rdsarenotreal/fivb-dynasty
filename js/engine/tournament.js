@@ -1,8 +1,8 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209174451';
-import { applyForm, revertForm } from './form.js?v=20261209174451';
-import { shuffle } from './rng.js?v=20261209174451';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209184743';
+import { applyForm, revertForm } from './form.js?v=20261209184743';
+import { shuffle } from './rng.js?v=20261209184743';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -836,7 +836,7 @@ function progress(league, comp) {
   if (mainDone(comp) && tracksDone(comp)) finishCompetition(league, comp);
 }
 
-// ---------- qualifying playoffs (best-of-three series) ----------
+// ---------- qualifying playoffs (one match each, at the championship host) ----------
 /**
  * Who qualifies straight from the groups and how many play off, for `places` places
  * from `groups` groups: whole rows of group finishers qualify (winners, then runners-up…);
@@ -877,24 +877,35 @@ function startPlayoff(league, comp) {
     }
   }
   const lastDay = comp.matches.reduce((mx, m) => Math.max(mx, m.day), comp.start);
-  const day = lastDay + PLAYOFF_TRAVEL_DAYS + 1; // clear days to travel to the higher seeds' homes
-  comp.playoff = { direct, day, ties: [] };
+  const day = lastDay + PLAYOFF_TRAVEL_DAYS + 1; // clear days to travel to the playoff venue
+  const venue = playoffVenue(league, comp, pairs[0]?.[0]?.code);
+  comp.playoff = { direct, day, ties: [], venue };
   comp.seedTags = {};
   pairs.forEach(([hi, lo], ti) => {
-    const tie = { hi: hi.code, lo: lo.code, games: [], winner: null };
+    const tie = { hi: hi.code, lo: lo.code, games: [], winner: null, single: true };
     comp.seedTags[hi.code] = `${LETTERS[hi.group]}${hi.pos}`;
     comp.seedTags[lo.code] = `${LETTERS[lo.group]}${lo.pos}`;
     comp.playoff.ties.push(tie);
-    // Games 1 and 2: a doubleheader at the higher seed's home.
-    for (const k of [1, 2]) addSeriesGame(league, comp, ti, k, day);
+    // One match, all on the same day at the championship's host.
+    addSeriesGame(league, comp, ti, 1, day);
   });
   if (!comp.playoff.ties.length) finishCompetition(league, comp);
 }
 
+/** Where the playoffs are played: the championship's host (else the top seed's home). */
+export function playoffVenue(league, comp, fallback) {
+  const champ = league.competitions.find(c => c.id === comp.qualifiesFor);
+  const yr = +String(comp.qualifiesFor || '').slice(0, 4);
+  const picked = league.confedHosts?.[`${comp.confed}${yr}`];
+  const code = champ?.host || (picked && picked !== 'auto' && league.nations[picked] ? picked : null) || fallback;
+  if (!code || !league.nations[code]) return null;
+  return { code, city: champ?.host === code && champ.city ? champ.city : league.hostCities?.[`${comp.confed}${yr}`] || league.nations[code].city };
+}
+
 function addSeriesGame(league, comp, ti, k, day) {
   const tie = comp.playoff.ties[ti];
-  const venue = { code: tie.hi, city: league.nations[tie.hi].city };
-  const m = newMatch(comp, { away: tie.lo, home: tie.hi, stage: `Playoff ${ti + 1} · Game ${k}`, round: 100 + k, day, ko: true, venue });
+  const venue = tie.single && comp.playoff.venue ? comp.playoff.venue : { code: tie.hi, city: league.nations[tie.hi].city };
+  const m = newMatch(comp, { away: tie.lo, home: tie.hi, stage: tie.single ? `Playoff ${ti + 1}` : `Playoff ${ti + 1} · Game ${k}`, round: 100 + k, day, ko: true, venue });
   m.series = { tie: ti, game: k };
   tie.games.push(m.id);
 }
@@ -913,6 +924,7 @@ function advancePlayoff(league, comp) {
   comp.playoff.ties.forEach((tie, ti) => {
     if (tie.winner) return;
     const w = seriesScore(comp, tie);
+    if (tie.single) { if (w[tie.hi] || w[tie.lo]) tie.winner = w[tie.hi] ? tie.hi : tie.lo; return; }
     if (w[tie.hi] >= 2 || w[tie.lo] >= 2) tie.winner = w[tie.hi] >= 2 ? tie.hi : tie.lo;
     else if (w[tie.hi] === 1 && w[tie.lo] === 1 && tie.games.length === 2) addSeriesGame(league, comp, ti, 3, comp.playoff.day + 1);
   });

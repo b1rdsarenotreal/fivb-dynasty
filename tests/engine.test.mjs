@@ -178,4 +178,14 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year');
   ok(eu.status === 'done' && eu.placements.length === 16, 'the 16-team Euro is played');
 }
+{
+  // Qualifying playoffs: one match per tie, all at the championship's host.
+  const L = createLeague(3, 'men');
+  L.settings.confedQual.EU = { size: 16, direct: 4, format: 'playoffs' };
+  refreshConfedQuals(L, ['EU'], { force: true });
+  simulate(L, 'year');
+  const q = L.competitions.find(c => c.id === '2000-CQ-EU'), cf = L.competitions.find(c => c.id === '2000-CF-EU');
+  ok(q.playoff.ties.length === 4 && q.playoff.ties.every(t => t.games.length === 1 && t.winner), 'four one-match playoffs');
+  ok(q.matches.filter(m => m.series).every(m => m.venue.code === cf.host), 'playoffs at the championship host');
+}
 console.log(`ok — ${checks} checks`);

@@ -1,16 +1,16 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209162817';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209162817';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209162817';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209162817';
-import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209162817';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209162817';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209162817';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209162817';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209162817';
-import * as P from './pages.js?v=20261209162817';
+} from './engine/league.js?v=20261209163249';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209163249';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209163249';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209163249';
+import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209163249';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209163249';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209163249';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209163249';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209163249';
+import * as P from './pages.js?v=20261209163249';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -538,7 +538,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209162817');
+        S.world = await import('./world.js?v=20261209163249');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -784,7 +784,7 @@ function formatPreview() {
   if (!c) return;
   try {
     const f = readFormatForm(c);
-    const size = f.size || c.entrants.length || c.fieldSize || 0;
+    const size = f.size || Math.max(c.entrants.length, c.fieldSize || 0);
     const errs = checkSpec(f.spec, size);
     box.textContent = errs.length ? errs[0] : specSummary(f.spec, size) + (f.spec.kind === 'groups' && (f.spec.ko || f.spec.round2) ? `. Through: ${advanceText(f.spec.through, f.spec.groups)}${f.spec.round2 && f.spec.ko ? `, then ${advanceText(f.spec.through2, f.spec.round2.groups)} of the second round` : ''}.` : '.');
     box.classList.toggle('bad', errs.length > 0);

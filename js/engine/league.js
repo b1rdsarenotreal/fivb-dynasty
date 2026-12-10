@@ -1,15 +1,15 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209162817';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209162817';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209162817';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209162817';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209162817';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209162817';
-import { simulateGame } from './sim.js?v=20261209162817';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209162817';
-import { WORLD } from '../world.js?v=20261209162817';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209162817';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209163249';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209163249';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209163249';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209163249';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209163249';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209163249';
+import { simulateGame } from './sim.js?v=20261209163249';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209163249';
+import { WORLD } from '../world.js?v=20261209163249';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209163249';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1651,7 +1651,11 @@ export function roadTo(league) {
 const MAJOR_KEY = c => (c.type === 'worldcup' ? `WC${c.year}` : c.type === 'olympics' ? `OG${c.year}` : null);
 /** Can this event's number of teams be changed (its field is built from qualifying or the ranking)? */
 export function sizeEditable(comp) {
-  return comp.type === 'worldcup' || comp.type === 'olympics' || (comp.type === 'confed' && !comp.lazy);
+  return !['friendly', 'confedqual', 'nlgroup', 'confedcup', 'ccqual'].includes(comp.type);
+}
+/** The number of teams an event is set to have (its field may still be waiting on qualifying). */
+export function eventSize(comp) {
+  return Math.max(comp.entrants.length, comp.fieldSize || 0);
 }
 
 /**
@@ -1680,12 +1684,31 @@ export function editEvent(league, comp, { spec = null, size = null, hosts = null
   }
   if (finalVenue != null) comp.finalVenue = Math.max(0, +finalVenue || 0);
   if (start != null && +start >= 1 && +start <= 360) comp.start = Math.round(+start);
-  const oldN = comp.entrants.length || comp.fieldSize || 0;
+  const oldN = eventSize(comp);
   if (size != null && sizeEditable(comp)) {
     const n = Math.round(+size);
     if (!(n >= 2 && n <= 64)) throw new Error('Choose between 2 and 64 teams.');
     if (key) { (league.majorSize ||= {})[key] = n; refield = true; }
-    else if (comp.type === 'confed') {
+    else if (comp.lazy) {
+      // Field still to be settled by earlier events: it will be filled up (or cut) to n.
+      comp.fieldSize = n;
+      comp.entrantsResolved = false;
+      if (comp.lazy === 'cf') {
+        comp.entrants = (comp.direct || []).slice(0, n);
+        const q = league.competitions.find(x => x.id === `${comp.year}-CQ-${comp.confed}`);
+        if (q && q.status === 'scheduled' && !q.matches.some(m => m.result)) q.places = Math.max(0, n - q.direct.length);
+      } else comp.entrants = [];
+    } else if (comp.type === 'nationsleague') {
+      const table = rankingTable(league).map(x => x.code);
+      let m = comp.entrants.slice();
+      if (n < m.length) m = m.sort((a, b) => table.indexOf(a) - table.indexOf(b)).slice(0, n);
+      for (const c of table) { if (m.length >= n) break; if (!m.includes(c)) m.push(c); }
+      if (m.length < n) throw new Error(`Only ${m.length} teams can play.`);
+      comp.entrants = m;
+      league.nlDivs = { ...(league.nlDivs || {}), 1: m.slice() };
+      league.nationsLeagueCore = m.slice();
+      if (comp.finalsHost && !m.includes(comp.finalsHost)) comp.finalsHost = null;
+    } else if (comp.type === 'confed') {
       const members = rankingTable(league, comp.confed).map(x => x.code);
       if (n > members.length) throw new Error(`${confedShort(league, comp.confed)} has only ${members.length} teams.`);
       comp.fieldSize = n;
@@ -1698,7 +1721,7 @@ export function editEvent(league, comp, { spec = null, size = null, hosts = null
     if (hostsIn.length) comp.entrants = [...hostsIn, ...comp.entrants].slice(0, comp.entrants.length);
   }
   if (refield && key) comp.entrants = qualifyFor(league, key, comp.host);
-  const n = comp.entrants.length || comp.fieldSize || oldN;
+  const n = eventSize(comp) || oldN;
   const useSpec = spec || formatToSpec(comp.format, oldN);
   const errs = checkSpec(useSpec, n);
   if (spec && errs.length) throw new Error(errs[0]);
@@ -1709,6 +1732,7 @@ export function editEvent(league, comp, { spec = null, size = null, hosts = null
     (league.settings.formats ||= {})[templateKey(comp)] = JSON.parse(JSON.stringify(spec));
     if (comp.type === 'worldcup') league.settings.worldCupSize = n;
     if (comp.type === 'olympics') league.settings.olympicsSize = n;
+    if (comp.type === 'nationsleague') league.settings.nationsLeagueSize = n;
     if (comp.type === 'confed') { (league.settings.confedQual ||= {})[comp.confed] = { ...(league.settings.confedQual?.[comp.confed] || {}), size: n, direct: Math.min(n, league.settings.confedQual?.[comp.confed]?.direct ?? n) }; }
   }
   return comp;

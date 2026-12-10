@@ -1,21 +1,21 @@
 // Page views for the federation. Each returns an HTML string for #app.
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
-  sizeEditable, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209162817';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209162817';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209162817';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209162817';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209162817';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209162817';
+  sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
+} from './engine/league.js?v=20261209163249';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209163249';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209163249';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209163249';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209163249';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209163249';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209162817';
+} from './engine/records.js?v=20261209163249';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209162817';
+} from './ui.js?v=20261209163249';
 
 let L, S;
 export function bindViews(league, state) {
@@ -844,7 +844,7 @@ function groupsGrid(c, movable) {
 
 // ---------- format ----------
 function compFormat(c) {
-  const n = c.entrants.length || c.fieldSize || 0;
+  const n = eventSize(c);
   const desc = isStaged(c) ? `<ul class="stage-list">${describeStages(c)}</ul>` : `<p>${esc(specSummary(formatToSpec(c.format, n), n))}</p>`;
   if (!canEdit(c)) return `<section class="card"><h2>Format</h2><p class="muted">Fixed now that results are in.</p>${desc}</section>`;
   const spec = formatToSpec(c.format, n);
@@ -867,6 +867,7 @@ function compFormat(c) {
     <p class="muted">Any numbers work: groups of different sizes, any number of teams through, and knockouts of any size, with byes for the top seeds when it isn't 2, 4, 8, 16 or 32. Saving remakes the draw.</p>
     <div class="form-grid">
       <label class="field">Teams${sizeEditable(c) ? num('fm-size', n, 2, 64) : `<input value="${n}" disabled style="width:5.5em" title="Set by qualifying">`}</label>
+      ${c.lazy && c.status === 'scheduled' ? `<p class="small muted" style="grid-column:1/-1;margin:0">${c.entrants.length < n ? `${c.entrants.length} already through; the rest come from ${c.lazy === 'cf' ? 'the qualifiers' : 'earlier events'} and the world ranking.` : 'The field is set from earlier events and the world ranking.'}</p>` : ''}
       <label class="field">Format<select id="fm-kind" data-act-change="fm-preview">${[['groups', 'Groups, then knockout or table'], ['knockout', 'Knockout only'], ...(isVNL || isLeague ? [['league', 'League table in weekly pools, then finals']] : [])].map(([k, l]) => `<option value="${k}" ${k === spec.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
       <label class="field">Opening day<input type="date" id="fm-start" value="${date}"></label>
     </div>
@@ -902,7 +903,7 @@ function compFormat(c) {
       ${chk('fm-class', spec.ko?.classification, '5th–8th place matches for quarterfinal losers')}
     </div>
     <p class="hint" id="fm-preview">${esc(specSummary(spec, n))}</p>
-    ${chk('fm-default', false, `Use this format${sizeEditable(c) && c.type !== 'confed' ? ' and number of teams' : ''} for future ${esc(compLabel(c))} events too`)}
+    ${chk('fm-default', false, `Use this format${sizeEditable(c) && ['worldcup', 'olympics', 'nationsleague', 'confed'].includes(c.type) ? ' and number of teams' : ''} for future ${esc(compLabel(c))} events too`)}
     <div class="row" style="margin-top:12px"><button class="btn primary" data-act="save-format" data-comp="${c.id}">Save</button>${L.settings.formats?.[templateKeyOf(c)] ? `<button class="btn" data-act="fm-reset-default" data-key="${templateKeyOf(c)}">Go back to the FIVB format for future events</button>` : ''}</div>
   </section>
   <section class="card"><h2>Now</h2>${desc}</section>`;

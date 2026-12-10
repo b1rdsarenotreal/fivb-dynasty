@@ -119,4 +119,15 @@ for (const gender of ['men', 'women']) {
   ok(og.groups.some(g => g.carryFrom), 'second round carries results over');
   ok(checkSpec({ kind: 'groups', groups: 7, through: 4, ko: {} }, 12).length > 0, 'impossible formats are refused');
 }
+// ---------- team counts for events still waiting on qualifying, and the VNL ----------
+{
+  const L = createLeague(12, 'women');
+  const eu = L.competitions.find(c => c.id === '2000-CF-EU');
+  editEvent(L, eu, { size: 20, spec: { kind: 'groups', groups: 4, legs: 1, through: 8, round2: null, through2: 0, ko: { third: true } } });
+  const nl = L.competitions.find(c => c.id === '2000-NL');
+  editEvent(L, nl, { size: 16 });
+  simulate(L, 'year');
+  ok(eu.entrants.length === 20 && eu.status === 'done', 'Euro resized to 20 while its qualifiers were still to come');
+  ok(nl.entrants.length === 16 && nl.status === 'done', 'VNL resized to 16');
+}
 console.log(`ok — ${checks} checks`);

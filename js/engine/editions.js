@@ -1,8 +1,8 @@
-// The FIVB calendar of today, played from 2000: the VNL every year (18 teams, Final Eight),
-// a 32-team World Championship every odd year, the Olympics every four years (Paris 2024
-// qualifying), and continental championships every even year. Real hosts are used where
-// they fit (Olympic hosts, the year's World League / Grand Prix / VNL finals host, the 2025
-// World Championships and the 2026 continental championships); the rest are chosen in the game.
+// The calendar, played from 2000: the VNL every year (18 teams, Final Eight) with the
+// Challenger Cup; a four-year cycle of the Olympics (2000, 2004…), a 32-team World
+// Championship two years later (2002, 2006…) and continental championships in the odd years
+// between. Real hosts are used where they fit (Olympic hosts, the World Championships of
+// 2002-2022, the continental championships of 2001-2025, VNL finals); the rest are chosen in the game.
 //
 // Formats are lists of stages for tournament.js (see "Multi-stage formats" there). The tables
 // of older real editions below are kept for their hosts.
@@ -226,21 +226,21 @@ const WCH_FORMATS = {
   w2022: () => [pools(4), pools(2, { name: 'Second round', from: [{ top: 4 }], layout: 'merge', carry: true, letterFrom: 4 }), ko([{ top: 4 }])],
   k32: () => [pools(8), ko([{ top: 2 }])],
 };
-export const isWorldChampYear = y => y >= 2001 && y % 2 === 1;
+// Four-year cycle: Olympics (2000, 2004…), World Championship two years later (2002, 2006…),
+// continental championships in the odd years between (2001, 2003…).
+export const isWorldChampYear = y => y >= 2002 && y % 4 === 2;
 
 /** A World Championship: host, field size, format and qualification route. */
 export function worldChamp(gender, y) {
   if (!isWorldChampYear(y)) return null;
-  const r = y >= 2025 && WCH[gender][y] ? WCH[gender][y] : [null, null, 32, 'k32'];
-  const [host, city, size, fmt] = r;
-  const stages = WCH_FORMATS[fmt]();
-  // Qualification: continental qualifiers the year before (to 2022); from 2025 the
-  // continental champions and the world ranking.
-  let slots, route;
-  if (size === 16) { slots = { EU: 6, AS: 3, NC: 4, AF: 1 }; route = y === 1990 ? 'ranking' : 'wcq'; }
-  else if (size === 24) { slots = { EU: 8, AS: 4, NC: 7, AF: 3 }; route = 'wcq'; }
-  else { slots = { EU: 1, AS: 1, NC: 1, AF: 1 }; route = 'champions'; }
-  return { host, city, size, stages, slots, route, defending: true };
+  // Today's 32-team format; the real host of that year where there was one (2002-2022).
+  const r = WCH[gender][y];
+  const [host, city] = r ? [r[0], r[1]] : [null, null];
+  const stages = WCH_FORMATS.k32();
+  // Qualification: host, holder, then each confederation's quota from its championship the
+  // year before (top finishers not already in), and the rest by world ranking.
+  const slots = { EU: 10, AS: 5, NC: 6, AF: 3 };
+  return { host, city, size: 32, stages, slots, route: 'champions', defending: true };
 }
 
 // ---------- Olympics ----------
@@ -260,10 +260,11 @@ const OG_HOSTS = {
 export function olympics(y) {
   if (!isOlympicYear(y)) return null;
   const [host, city] = OG_HOSTS[y] || [null, null];
-  // Paris 2024 format and qualifying: three pools of four and quarterfinals; host, six places
-  // from three qualification tournaments of eight the year before (top two each), five by ranking.
+  // Paris 2024 format: three pools of four and quarterfinals.
+  // Qualifying: the host, the continental champions of the year before, and the rest from the
+  // Olympic Qualification Tournament in December of the year before (pools of four, winners qualify).
   const stages = [pools(3), ko([{ top: 2 }, { best: { pos: 3, n: 2 } }])];
-  return { host, city, size: 12, stages, feeder: null, confed: null, wqt: { year: y - 1, day: 273, places: 6, pools: 3, poolSize: 8 }, ranking: 5 };
+  return { host, city, size: 12, stages, feeder: null, confed: { from: 'champions' }, wqt: null, ranking: 0 };
 }
 /** The Olympics a season's qualifying feeds (the next Games). */
 export function nextOlympics(y) {
@@ -278,7 +279,7 @@ export const worldCupStages = () => rr({ name: 'Round robin' });
 export const grandChampionsStages = () => rr({ name: 'Round robin' });
 
 // ---------- continental championships ----------
-export const isConfedYear = y => y >= 2000 && y % 2 === 0;
+export const isConfedYear = y => y >= 2001 && y % 2 === 1;
 // [year, host code, city, teams]
 const CONT = {
   men: {
@@ -344,11 +345,13 @@ export function confedStages(cf, size) {
   return cf === 'EU' ? euroStages(size, 2026) : genericStages(size);
 }
 
-/** A continental championship (every even year): host, size and format. */
+/** A continental championship (every odd year): host, size and format. */
 export function continental(gender, cf, y) {
   if (!isConfedYear(y)) return null;
-  const [size, hosts] = CONT_NOW[gender][cf] || [8, []];
-  const [host, city] = y === 2026 && hosts[0] ? hosts[0] : [null, null];
+  const [size] = CONT_NOW[gender][cf] || [8, []];
+  // The real host of that year's championship where there was one (NORCECA's for the Pan Americans).
+  const real = (CONT[gender][cf] || []).find(r => r[0] === y);
+  const [host, city] = real && real[1] ? [real[1], real[2]] : [null, null];
   return { host, city, size, stages: cf === 'EU' ? euroStages(size, 2026) : genericStages(size) };
 }
 /** European Championship qualifying: automatic places in the next championship. */

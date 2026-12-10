@@ -102,7 +102,7 @@ with sync_playwright() as p:
     go(pg, "honours"); shot(pg, "07-honours")
     go(pg, "c-2000-OG"); shot(pg, "08-olympics-2000", False)
     pg.click(".tabs >> text=Knockout"); shot(pg, "08b-olympics-bracket", False)
-    go(pg, "c-2001-WC"); pg.click(".tabs >> text=Groups"); shot(pg, "08c-wch-2001")
+    go(pg, "c-2002-WC"); pg.click(".tabs >> text=Groups"); shot(pg, "08c-wch-2002")
 
     # Women
     pg.click(".gender-switch >> text=Women")

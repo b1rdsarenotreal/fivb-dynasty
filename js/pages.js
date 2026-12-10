@@ -2,20 +2,20 @@
 import { confedInfo, confedShort, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209194525';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209194525';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209194525';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209194525';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209194525';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209194525';
+} from './engine/league.js?v=20261209195835';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209195835';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209195835';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209195835';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209195835';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209195835';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209194525';
+} from './engine/records.js?v=20261209195835';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209194525';
+} from './ui.js?v=20261209195835';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1329,7 +1329,7 @@ function nationEdit(code) {
 export function confeds() {
   const latest = id => L.competitions.filter(c => c.type === 'confed' && c.confed === id && c.status === 'done').pop();
   return `
-  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · championships every even year; the champions qualify for the next World Championship</span></div>
+  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · championships every odd year; the champions go to the next Olympics, and each confederation's quota to the World Championship</span></div>
   <div class="conf-grid">${L.confeds.map(cf => {
     const mem = rankingTable(L, cf.id);
     const ch = latest(cf.id);

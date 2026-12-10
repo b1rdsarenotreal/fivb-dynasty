@@ -29,18 +29,18 @@ History happens on schedule:
 
 A successor takes over its predecessor's ranking points.
 
-## Calendar: today's FIVB structure, from 2000
+## Calendar: a four-year cycle, from 2000
 
 | Event | When | Format |
 |-------|------|--------|
-| **Volleyball Nations League** | Every year | 18 teams; three weeks of pools of six (12 matches each), one table; Final Eight knockout at the finals host. The last-placed team goes down and the best-ranked team outside comes up |
-| **World Championship** | Every odd year from 2001 | 32 teams in eight pools of four, then a round of 16. Host, reigning champion, the five continental champions and the rest by world ranking |
-| **Olympics** | 2000, 2004, … | 12 teams in three pools of four, then quarterfinals. Host, six places from three Olympic qualification tournaments of eight the year before (top two each), five by world ranking (the Paris 2024 system) |
-| **Continental championships** | Every even year from 2000 | Today's field sizes (EuroVolley 24 teams with a round of 16; European qualifiers the year before) |
+| **Volleyball Nations League** | Every year | 18 teams; three weeks of pools of six (12 matches each), one table; Final Eight knockout at the finals host. The last-placed team goes down; the Challenger Cup winner comes up |
+| **Challenger Cup** | Every year, after the VNL preliminary round | 8 teams, knockout: host, the VNL's last-placed team, the top of each continental League A |
+| **Continental Nations Leagues** | Every spring | Every nation outside the VNL, in Leagues A, B, C… per confederation with promotion and relegation |
+| **Olympics** | 2000, 2004, … | 12 teams in three pools of four, then quarterfinals. Host, the four continental champions of the year before, and seven from the Olympic Qualification Tournament (December of the year before: seven pools of four, winners qualify) |
+| **World Championship** | 2002, 2006, … | 32 teams in eight pools of four, then a round of 16. Host, reigning champion, each confederation's quota from its championship the year before (CEV 10, AVC 5, PAVC 6, CAVB 3) and the rest by world ranking |
+| **Continental championships** | Odd years from 2001 | EuroVolley 24 (qualifiers the year before), Asia 12, Pan America 12, Africa 13 |
 
-Real hosts are used where they fit: the real Olympic hosts (Sydney 2000 … Los Angeles 2028, Brisbane 2032), each year's real World League / Grand Prix / VNL finals city for the VNL Finals, the 2025 World Championship hosts and the 2026 continental hosts. Everything else is chosen in the game.
-
-Not part of this structure: the World League, Grand Prix, World Cup, Grand Champions Cup and Challenger Cup.
+Real hosts are used where they fit: the Olympic hosts (Sydney 2000 … Brisbane 2032), the World Championship hosts of 2002-2022, the continental championship hosts of 2001-2025 and the VNL finals cities. Everything else is chosen in the game.
 
 ## Changing an event (Format tab)
 

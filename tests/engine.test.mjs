@@ -49,7 +49,7 @@ for (const gender of ['men', 'women']) {
     ok(ccy.entrants.filter(c => comps.find(x => x.type === 'nationsleague').entrants.includes(c)).join() === (ccy.relegatedEntrant || ''), `${gender} ${y}: Challenger Cup: outside the VNL, plus the VNL's last team`);
     const cups = comps.filter(c => c.type === 'confedcup');
     ok(L.confeds.every(cf => cups.some(c => c.confed === cf.id && c.division === 0)), `${gender} ${y}: a League A in every confederation`);
-    ok(/Nations League · League A/.test(cups[0].name), `${gender} ${y}: continental Nations League names`);
+    ok(cups.some(c => /Nations League · League A/.test(c.name)), `${gender} ${y}: continental Nations League names`);
     const nl = comps.find(c => c.type === 'nationsleague');
     ok(nl.entrants.length === 18 && nl.matches.filter(m => !m.ko).length === 18 * 12 / 2, `${gender} ${y}: VNL 18 teams, 12 matches each (${nl.matches.filter(m => !m.ko).length})`);
     ok(nl.koRounds[0].length === 4, `${gender} ${y}: VNL Final Eight`);
@@ -84,6 +84,16 @@ for (const gender of ['men', 'women']) {
     if (wc) ok(wc.entrants.length === 32 && wc.groups.filter(g => !g.stage).length === 8 && wc.koRounds[0].length === 8, `${gender} ${y}: 32-team World Championship, 8 pools, round of 16`);
     const og = comps.find(c => c.type === 'olympics');
     if (og) ok(og.entrants.length === 12 && og.groups.length === 3, `${gender} ${y}: 12 Olympic teams in 3 pools`);
+    if (og && y > 2000) {
+      const v = Object.values(L.qualificationNotes[`OG${y}`]);
+      ok(v.filter(x => / #\d+$/.test(x)).length === 4 && v.filter(x => x === 'Olympic Qualification Tournament').length === 7 && v.includes('Host'), `${gender} ${y}: Olympics = host + 4 continental champions + 7 from the OQT`);
+    }
+    if (wc) {
+      const v = Object.values(L.qualificationNotes[`WC${y}`]);
+      const q = { CEV: 10, AVC: 5, PAVC: 6, CAVB: 3 };
+      ok(Object.entries(q).every(([k, n]) => v.filter(x => x.startsWith(k + ' #')).length === n), `${gender} ${y}: World Championship quotas from the continental championships`);
+    }
+    ok(has('worldcup') + has('olympics') + has('confed') === 1, `${gender} ${y}: one of Olympics, World Championship or continental championships`);
     if (y === 2022 || y === 2025) ok(!comps.some(c => c.entrants.includes('RUS')), `${y}: Russia suspended`);
     const ccWin = ccy.placements[0], nlLast = nl.placements[nl.placements.length - 1];
     advanceYear(L);
@@ -99,10 +109,10 @@ for (const gender of ['men', 'women']) {
 // ---------- format builder, byes and co-hosts ----------
 {
   const L = createLeague(11, 'men');
-  // Play to the 2001 World Championship and rebuild it: 5 groups (uneven), 7 through to a knockout (one bye),
+  // Play to the 2002 World Championship and rebuild it: 5 groups (uneven), 7 through to a knockout (one bye),
   // co-hosted by Italy (Rome) and Bulgaria (Sofia), final in Sofia, 30 teams.
-  simulate(L, 'year'); advanceYear(L);
-  const wc = L.competitions.find(c => c.id === '2001-WC');
+  simulate(L, 'year'); advanceYear(L); simulate(L, 'year'); advanceYear(L);
+  const wc = L.competitions.find(c => c.id === '2002-WC');
   editEvent(L, wc, { size: 30, hosts: [{ code: 'ITA', city: 'Rome' }, { code: 'BUL', city: 'Sofia' }], finalVenue: 1,
     spec: { kind: 'groups', groups: 5, legs: 1, through: 7, round2: null, through2: 0, ko: { third: true, classification: false } }, saveDefault: true });
   ok(wc.entrants.length === 30 && wc.entrants.includes('ITA') && wc.entrants.includes('BUL'), 'co-hosts qualify; 30 teams');
@@ -118,9 +128,6 @@ for (const gender of ['men', 'women']) {
   ok(wc.placements.length === 30 && new Set(wc.placements).size === 30, 'every team placed');
   ok(L.settings.formats.worldcup && L.settings.worldCupSize === 30, 'saved as the default');
   advanceYear(L); simulate(L, 'year'); advanceYear(L);
-  const wc3 = L.competitions.find(c => c.id === '2003-WC');
-  ok(wc3.entrants.length === 30 && wc3.format.spec?.groups === 5, 'the next World Championship uses the saved default');
-  simulate(L, 'year'); advanceYear(L);
   // A 12-team Olympics with a second round (results carried over), then a 6-team knockout.
   const og = L.competitions.find(c => c.id === '2004-OG');
   editEvent(L, og, { spec: { kind: 'groups', groups: 2, legs: 1, through: 8, round2: { groups: 2, carry: true }, through2: 6, ko: { third: true } } });
@@ -128,16 +135,20 @@ for (const gender of ['men', 'women']) {
   ok(og.status === 'done' && og.koPlan?.filter(p => p.bye).length === 2, '6-team knockout after a second round: two byes');
   ok(og.groups.some(g => g.carryFrom), 'second round carries results over');
   ok(checkSpec({ kind: 'groups', groups: 7, through: 4, ko: {} }, 12).length > 0, 'impossible formats are refused');
+  advanceYear(L); simulate(L, 'year'); advanceYear(L);
+  const wc3 = L.competitions.find(c => c.id === '2006-WC');
+  ok(wc3.entrants.length === 30 && wc3.format.spec?.groups === 5, 'the next World Championship uses the saved default');
 }
 // ---------- team counts for events still waiting on qualifying, and the VNL ----------
 {
   const L = createLeague(12, 'women');
-  const eu = L.competitions.find(c => c.id === '2000-CF-EU');
+  simulate(L, 'year'); advanceYear(L);
+  const eu = L.competitions.find(c => c.id === '2001-CF-EU');
   editEvent(L, eu, { size: 20, spec: { kind: 'groups', groups: 4, legs: 1, through: 8, round2: null, through2: 0, ko: { third: true } } });
-  const nl = L.competitions.find(c => c.id === '2000-NL');
+  const nl = L.competitions.find(c => c.id === '2001-NL');
   editEvent(L, nl, { size: 16 });
   simulate(L, 'year');
-  ok(eu.entrants.length === 20 && eu.status === 'done', 'Euro resized to 20 while its qualifiers were still to come');
+  ok(eu.entrants.length === 20 && eu.status === 'done', 'Euro resized to 20');
   ok(nl.entrants.length === 16 && nl.status === 'done', 'VNL resized to 16');
 }
 // ---------- two cities in one host country ----------
@@ -153,15 +164,15 @@ for (const gender of ['men', 'women']) {
 // ---------- changing continental qualifying in a championship year ----------
 {
   const L = createLeague(15, 'men');
-  simulate(L, 'year'); advanceYear(L); simulate(L, 'year'); advanceYear(L); // 2002: the Euro field was earned in 2001
+  for (let i = 0; i < 3; i++) { simulate(L, 'year'); advanceYear(L); } // 2003: the Euro field was earned in 2002
   L.settings.confedQual.AS = { size: 8, direct: 4, format: 'groups' };
   L.settings.confedQual.EU = { size: 16, direct: 8, format: 'groups' };
   const n = refreshConfedQuals(L, ['AS', 'EU'], { force: true });
-  const asq = L.competitions.find(c => c.id === '2002-CQ-AS');
-  const euq = L.competitions.find(c => c.id === '2002-CQ-EU');
+  const asq = L.competitions.find(c => c.id === '2003-CQ-AS');
+  const euq = L.competitions.find(c => c.id === '2003-CQ-EU');
   ok(n === 2 && asq && asq.places === 4 && euq && euq.places === 8, 'same-year qualifiers added for this year\'s championships');
   simulate(L, 'year');
-  const as = L.competitions.find(c => c.id === '2002-CF-AS'), eu = L.competitions.find(c => c.id === '2002-CF-EU');
+  const as = L.competitions.find(c => c.id === '2003-CF-AS'), eu = L.competitions.find(c => c.id === '2003-CF-EU');
   ok(as.entrants.length === 8 && eu.entrants.length === 16 && as.status === 'done' && eu.status === 'done', 'championships played with the new fields');
 }
 // ---------- classification without quarterfinals ----------
@@ -179,12 +190,11 @@ for (const gender of ['men', 'women']) {
 {
   // Office change after this year's Euro qualifiers are played: the championship takes the new size.
   const L = createLeague(1, 'men');
+  simulate(L, 'year'); advanceYear(L);
   for (let i = 0; i < 6; i++) simulate(L, 'week');
-  ok(L.competitions.find(c => c.id === '2000-CQ-EU')?.status === 'done', 'Euro qualifiers played by week 6');
   L.settings.confedQual.EU = { size: 16, direct: 8, format: 'groups' };
-  ok(refreshConfedQuals(L, ['EU'], { force: true }) === 1, 'change applied after the qualifiers');
-  const eu = L.competitions.find(c => c.id === '2000-CF-EU');
-  ok(eu.entrants.length === 16 && new Set(eu.entrants).size === 16, '16-team Euro field');
+  ok(refreshConfedQuals(L, ['EU'], { force: true }) === 1, 'change applied in the championship year');
+  const eu = L.competitions.find(c => c.id === '2001-CF-EU');
   simulate(L, 'year');
   ok(eu.status === 'done' && eu.placements.length === 16, 'the 16-team Euro is played');
 }
@@ -194,9 +204,9 @@ for (const gender of ['men', 'women']) {
   L.settings.confedQual.EU = { size: 16, direct: 4, format: 'playoffs' };
   refreshConfedQuals(L, ['EU'], { force: true });
   simulate(L, 'year');
-  const q = L.competitions.find(c => c.id === '2000-CQ-EU'), cf = L.competitions.find(c => c.id === '2000-CF-EU');
+  const q = L.competitions.find(c => c.id === '2000-CQ-EU');
   ok(q.playoff.ties.length === 4 && q.playoff.ties.every(t => t.games.length === 1 && t.winner), 'four one-match playoffs');
-  ok(q.matches.filter(m => m.series).every(m => m.venue.code === cf.host), 'playoffs at the championship host');
+  ok(new Set(q.matches.filter(m => m.series).map(m => m.venue.code)).size === 1 && q.playoff.venue.code === 'CZE', "playoffs at next year's championship host");
 }
 {
   // FIVB World Ranking: the FIVB's own worked example (415 v 192 at weight 50).
@@ -239,7 +249,7 @@ for (const gender of ['men', 'women']) {
   ok(!L.confeds.some(c => c.id === 'SA') && L.nations.ARG.confed === 'NC' && L.settings.lcqOlympic.NC === 3, 'older save merged at the new season');
   ok(L.competitions.some(c => c.year === 2001 && c.type === 'confedcup' && c.confed === 'NC' && c.entrants.includes('ARG')), 'Argentina plays the Pan American Nations League');
   simulate(L, 'year'); advanceYear(L);
-  const pan = L.competitions.find(c => c.id === '2002-CF-NC');
+  const pan = L.competitions.find(c => c.id === '2001-CF-NC');
   ok(pan && pan.entrants.length === 12 && pan.entrants.some(c => ['BRA', 'ARG'].includes(c)) && pan.name.includes('Pan American Championship'), '12-team Pan American Championship');
 }
 {
@@ -251,8 +261,8 @@ for (const gender of ['men', 'women']) {
   const cc = L.competitions.find(c => c.id === '2000-CC'), nl = L.competitions.find(c => c.id === '2000-NL');
   ok(cc.entrants.includes(nl.placements[nl.placements.length - 1]) && cc.relegatedEntrant === nl.placements[nl.placements.length - 1], "the VNL's last team plays the Challenger Cup");
   ok(cc.start > nl.start + 28, 'Challenger Cup after the VNL preliminary round');
-  advanceYear(L); simulate(L, 'year');
-  const notes = Object.values(L.qualificationNotes.WC2001);
+  advanceYear(L); simulate(L, 'year'); advanceYear(L); simulate(L, 'year');
+  const notes = Object.values(L.qualificationNotes.WC2002);
   ok(notes.filter(v => /^CEV #/.test(v)).length === 4 && notes.filter(v => /^AVC #/.test(v)).length === 2, 'World Championship continental places from the Office');
   while (L.year < 2004) { advanceYear(L); simulate(L, 'year'); }
   const og = Object.values(L.qualificationNotes.OG2004);

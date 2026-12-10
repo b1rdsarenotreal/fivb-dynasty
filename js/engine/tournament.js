@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209194525';
-import { applyForm, revertForm } from './form.js?v=20261209194525';
-import { vnlPoolHosts } from './editions.js?v=20261209194525';
-import { shuffle } from './rng.js?v=20261209194525';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209195835';
+import { applyForm, revertForm } from './form.js?v=20261209195835';
+import { vnlPoolHosts, continental } from './editions.js?v=20261209195835';
+import { shuffle } from './rng.js?v=20261209195835';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -898,9 +898,12 @@ export function playoffVenue(league, comp, fallback) {
   const champ = league.competitions.find(c => c.id === comp.qualifiesFor);
   const yr = +String(comp.qualifiesFor || '').slice(0, 4);
   const picked = league.confedHosts?.[`${comp.confed}${yr}`];
-  const code = champ?.host || (picked && picked !== 'auto' && league.nations[picked] ? picked : null) || fallback;
+  const real = continental(league.gender, comp.confed, yr);
+  const realOk = real?.host && league.nations[real.host] && !league.nations[real.host].defunct ? real.host : null;
+  const code = champ?.host || realOk || (picked && picked !== 'auto' && league.nations[picked] ? picked : null) || fallback;
   if (!code || !league.nations[code]) return null;
-  return { code, city: champ?.host === code && champ.city ? champ.city : league.hostCities?.[`${comp.confed}${yr}`] || league.nations[code].city };
+  const city = champ?.host === code && champ.city ? champ.city : code === realOk && real.city ? real.city : league.hostCities?.[`${comp.confed}${yr}`] || league.nations[code].city;
+  return { code, city };
 }
 
 function addSeriesGame(league, comp, ti, k, day) {

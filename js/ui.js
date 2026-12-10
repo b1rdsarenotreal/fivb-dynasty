@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209172813';
-import { rankingTable } from './engine/rankings.js?v=20261209172813';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209172813';
-import { winProbability } from './engine/sim.js?v=20261209172813';
-import { formatTime } from './engine/time.js?v=20261209172813';
-import { FLAGS } from './flags.js?v=20261209172813';
-import { WORLD_FLAGS } from './world.js?v=20261209172813';
-import { setScores } from './engine/sim.js?v=20261209172813';
+import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209173803';
+import { rankingTable } from './engine/rankings.js?v=20261209173803';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209173803';
+import { winProbability } from './engine/sim.js?v=20261209173803';
+import { formatTime } from './engine/time.js?v=20261209173803';
+import { FLAGS } from './flags.js?v=20261209173803';
+import { WORLD_FLAGS } from './world.js?v=20261209173803';
+import { setScores } from './engine/sim.js?v=20261209173803';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -197,7 +197,7 @@ export function matchRow(comp, m, { showComp = false, showDate = false, time = n
   const aw = r && r.away > r.home;
   const sideCls = isAway => (r ? ((isAway ? aw : !aw) ? 'win' : 'loss') : '');
   const score = r
-    ? `<span class="mr-score"><b class="${aw ? 'w' : ''}">${r.away}</b><i>–</i><b class="${aw ? '' : 'w'}">${r.home}</b></span>`
+    ? `<span class="mr-res"><span class="mr-score"><b class="${aw ? 'w' : ''}">${r.away}</b><i>–</i><b class="${aw ? '' : 'w'}">${r.home}</b></span>${r.line ? `<small class="mr-sets">${r.line.away.map((a, i) => `<span class="${a > r.line.home[i] ? 'aw' : 'hw'}">${a}–${r.line.home[i]}</span>`).join(' ')}</small>` : ''}</span>`
     : `<span class="mr-pend"><span class="mr-score pending">${showDate ? dayLabel(comp.year, m.day, { weekday: false }) : 'vs'}</span>${oddsBar(m)}</span>`;
   const status = r ? `<span class="mr-status" title="${esc(setScores(r))}">${statusText(r)}${r.simulated ? '' : ' <span class="badge manual" title="Entered by you">E</span>'}</span>` : '<span class="mr-status"></span>';
   const actions = r ? `<button class="btn sm ghost" data-act="box" data-id="${m.id}">Report</button>`

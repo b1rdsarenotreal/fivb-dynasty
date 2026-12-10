@@ -5,7 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { editEvent } from '../js/engine/league.js';
+import { editEvent, refreshConfedQuals } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
 
@@ -139,6 +139,20 @@ for (const gender of ['men', 'women']) {
   const cities = new Set(og.matches.filter(m => !m.ko).map(m => m.venue?.city));
   ok(cities.has('Sydney') && cities.has('Melbourne') && og.entrants.filter(c => c === 'AUS').length === 1, 'one host nation, two cities');
   ok(og.matches.filter(m => m.ko).every(m => m.venue.city === 'Sydney'), 'finals in Sydney');
+}
+// ---------- changing continental qualifying in a championship year ----------
+{
+  const L = createLeague(15, 'men');
+  simulate(L, 'year'); advanceYear(L); simulate(L, 'year'); advanceYear(L); // 2002: the Euro field was earned in 2001
+  L.settings.confedQual.AS = { size: 8, direct: 4, format: 'groups' };
+  L.settings.confedQual.EU = { size: 16, direct: 8, format: 'groups' };
+  const n = refreshConfedQuals(L, ['AS', 'EU'], { force: true });
+  const asq = L.competitions.find(c => c.id === '2002-CQ-AS');
+  const euq = L.competitions.find(c => c.id === '2002-CQ-EU');
+  ok(n === 2 && asq && asq.places === 4 && euq && euq.places === 8, 'same-year qualifiers added for this year\'s championships');
+  simulate(L, 'year');
+  const as = L.competitions.find(c => c.id === '2002-CF-AS'), eu = L.competitions.find(c => c.id === '2002-CF-EU');
+  ok(as.entrants.length === 8 && eu.entrants.length === 16 && as.status === 'done' && eu.status === 'done', 'championships played with the new fields');
 }
 // ---------- classification without quarterfinals ----------
 {

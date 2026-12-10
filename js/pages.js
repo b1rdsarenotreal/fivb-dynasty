@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209172813';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209172813';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209172813';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209172813';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209172813';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209172813';
+} from './engine/league.js?v=20261209173803';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209173803';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209173803';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209173803';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209173803';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209173803';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209172813';
+} from './engine/records.js?v=20261209173803';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209172813';
+} from './ui.js?v=20261209173803';
 
 let L, S;
 export function bindViews(league, state) {
@@ -653,7 +653,6 @@ function advancingCodes(c, gi) {
   c.matches.forEach(m => { if (m.ko && !m.classif) { later.add(m.away); later.add(m.home); } });
   (c.koPlan || []).forEach(p => p.bye && later.add(p.bye));
   if (later.size) return new Set([...own].filter(x => later.has(x)));
-  if (!c.matches.some(m => !m.ko && m.result && idx.includes(m.group))) return new Set();
   // Projected from the current tables.
   const froms = [];
   if (isStaged(c)) {
@@ -676,7 +675,7 @@ function advancingCodes(c, gi) {
   }
   return new Set([...own].filter(x => pick.has(x)));
 }
-const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: through to the next round (while the round is being played, those who would go through if it ended now).</p>';
+const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: the qualifying places. While a round is being played they show who would go through if it ended now; once the next round is drawn, who actually went through.</p>';
 
 function standingsTable(c, gi) {
   const adv = advancingCodes(c, gi);

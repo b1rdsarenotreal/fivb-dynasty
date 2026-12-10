@@ -1,16 +1,16 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209172813';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209172813';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209172813';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209172813';
-import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209172813';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209172813';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209172813';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209172813';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209172813';
-import * as P from './pages.js?v=20261209172813';
+} from './engine/league.js?v=20261209173803';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209173803';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209173803';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209173803';
+import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209173803';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209173803';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209173803';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209173803';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209173803';
+import * as P from './pages.js?v=20261209173803';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -538,7 +538,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209172813');
+        S.world = await import('./world.js?v=20261209173803');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -639,16 +639,21 @@ const actions = {
     const ah = document.getElementById('st-askhosts');
     if (ah) L.settings.askHosts = ah.checked;
     L.settings.confedQual = L.settings.confedQual || {};
+    const changed = [];
     for (const cf of L.confeds) {
       const get = k => document.querySelector(`[data-cq="${cf.id}"][data-k="${k}"]`)?.value;
       const size = Math.max(4, Math.min(32, Math.round(+get('size') || 16)));
       const direct = Math.max(0, Math.min(size, Math.round(+get('direct') || 0)));
-      L.settings.confedQual[cf.id] = { size, direct, format: ['playoff', 'playoffs'].includes(get('format')) ? get('format') : 'groups' };
+      const rule = { size, direct, format: ['playoff', 'playoffs'].includes(get('format')) ? get('format') : 'groups' };
+      const old = L.settings.confedQual[cf.id] || {};
+      if (old.size !== rule.size || old.direct !== rule.direct || (old.format || 'groups') !== rule.format) changed.push(cf.id);
+      L.settings.confedQual[cf.id] = rule;
     }
-    const n = refreshConfedQuals(L);
+    // Only the confederations whose rules changed are rebuilt (this year's championship too, if it hasn't started).
+    const n = changed.length ? refreshConfedQuals(L, changed, { force: true }) : 0;
     const y = L.year;
     const sameYear = L.competitions.filter(c => c.type === 'confedqual' && c.year === y && c.qualifiesFor?.startsWith(`${y}-`)).length;
-    toast(!n ? 'Qualifying rules saved. They apply to the next qualifiers (this year’s fields are already set).'
+    toast(!changed.length ? 'Nothing changed.' : !n ? 'Qualifying rules saved. This year’s championships have already started, so they apply from the next ones.'
       : isConfedYear(y) ? `Qualifying rules saved. ${y} championships rebuilt${sameYear ? `, with ${sameYear} qualifying tournament${sameYear > 1 ? 's' : ''} this spring` : ''}.`
       : `Qualifying rules saved; this year's qualifiers were rebuilt.`);
     commit();

@@ -1,15 +1,15 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209172813';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209172813';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209172813';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209172813';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209172813';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209172813';
-import { simulateGame } from './sim.js?v=20261209172813';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209172813';
-import { WORLD } from '../world.js?v=20261209172813';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209172813';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209173803';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209173803';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209173803';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209173803';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209173803';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209173803';
+import { simulateGame } from './sim.js?v=20261209173803';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209173803';
+import { WORLD } from '../world.js?v=20261209173803';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209173803';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -595,12 +595,13 @@ export function confedQualPlan(league, cfId, members) {
  * qualifiers; when there were none (the first edition, or rules changed since),
  * a same-year qualifying round is played in the spring if the rules need one.
  */
-export function buildConfedChampionship(league, cf, y, table = rankingTable(league).map(n => n.code), target = majorKey(y + 1), fromDay = 0, champStart = null, spec = continental(league.gender, cf.id, y)) {
+export function buildConfedChampionship(league, cf, y, table = rankingTable(league).map(n => n.code), target = majorKey(y + 1), fromDay = 0, champStart = null, spec = continental(league.gender, cf.id, y), { ignorePrior = false } = {}) {
   champStart ??= windowStarts(league, y, 'confed', league.confeds.map(c => c.id))[cf.id];
   const members = table.filter(c => league.nations[c].confed === cf.id);
   if (members.length < 4 || (['EU', 'AS', 'NC', 'SA', 'AF'].includes(cf.id) && !spec)) return [];
   const out = [];
-  const prior = league.competitions.find(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done');
+  const prior = ignorePrior ? null : league.competitions.find(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done');
+  const rules = confedQualRules(league, cf.id);
   let entrants;
   let lazy = null;
   let size;
@@ -608,7 +609,7 @@ export function buildConfedChampionship(league, cf, y, table = rankingTable(leag
     size = prior.direct.length + prior.qualified.length;
     entrants = liveCodes(league, [...prior.direct, ...prior.qualified]).filter(c => league.nations[c]?.confed === cf.id);
     for (const c of members) { if (entrants.length >= size) break; if (!entrants.includes(c)) entrants.push(c); }
-  } else if (spec && cf.id !== 'EU') {
+  } else if (spec && rules.direct >= Math.min(rules.size, members.length)) {
     // Open championships: the set number of teams (as many as the confederation has).
     size = Math.min(confedQualRules(league, cf.id).size || spec.size, members.length);
     entrants = members.slice(0, size);
@@ -743,7 +744,7 @@ export function buildConfedQual(league, cf, y, table = rankingTable(league).map(
  * qualifiers) whose field wasn't settled by last year's qualifying.
  * Returns the number of confederations rebuilt.
  */
-export function refreshConfedQuals(league, only = null) {
+export function refreshConfedQuals(league, only = null, { force = false } = {}) {
   const y = league.year;
   const table = rankingTable(league).map(n => n.code);
   const untouched = c => !c || (c.status === 'scheduled' && !c.matches.some(m => m.result));
@@ -764,10 +765,10 @@ export function refreshConfedQuals(league, only = null) {
     const champ = league.competitions.find(c => c.id === `${y}-CF-${cf.id}`);
     // A missing championship (lost to an earlier bug) is rebuilt too.
     if (champ && (!untouched(champ) || !untouched(q))) continue;
-    if (champ && league.competitions.some(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done')) continue; // field already earned
+    if (!force && champ && league.competitions.some(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done')) continue; // field already earned
     const target = champ ? champ.qualifiesFor : majorKey(y + 1);
     // Build first, then swap in, so a failure can never leave the confederation without its championship.
-    const built = buildConfedChampionship(league, cf, y, table, target, nextDay(league) ?? 0, champ?.start ?? null);
+    const built = buildConfedChampionship(league, cf, y, table, target, nextDay(league) ?? 0, champ?.start ?? null, undefined, { ignorePrior: force });
     if (!built.length) continue;
     remove(q);
     remove(champ);

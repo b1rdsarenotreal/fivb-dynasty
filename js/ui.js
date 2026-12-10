@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261209201842';
-import { rankingTable } from './engine/rankings.js?v=20261209201842';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209201842';
-import { winProbability } from './engine/sim.js?v=20261209201842';
-import { formatTime } from './engine/time.js?v=20261209201842';
-import { FLAGS } from './flags.js?v=20261209201842';
-import { WORLD_FLAGS } from './world.js?v=20261209201842';
-import { setScores } from './engine/sim.js?v=20261209201842';
+import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261209202358';
+import { rankingTable } from './engine/rankings.js?v=20261209202358';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209202358';
+import { winProbability } from './engine/sim.js?v=20261209202358';
+import { formatTime } from './engine/time.js?v=20261209202358';
+import { FLAGS } from './flags.js?v=20261209202358';
+import { WORLD_FLAGS } from './world.js?v=20261209202358';
+import { setScores } from './engine/sim.js?v=20261209202358';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });

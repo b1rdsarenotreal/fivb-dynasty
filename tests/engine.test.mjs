@@ -5,7 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed } from '../js/engine/league.js';
+import { editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -281,5 +281,17 @@ for (const gender of ['men', 'women']) {
   ok(q && q.start >= 20 && q.start <= 50 && q.places === 6 && q.qualifiesFor === '2001-CF-AS', 'qualifiers in January-February 2001');
   simulate(L, 'year');
   ok(L.competitions.find(c => c.id === '2001-CF-AS').entrants.length === 12, '12-team Asian Championship');
+}
+{
+  // A save with qualifiers dropped in mid-season (draws made): they move to January of the championship year on load.
+  const L = createLeague(5, 'men');
+  while ((nextDay(L) ?? 999) < 129) simulate(L, 'day');
+  for (const cf of ['AS', 'NC', 'AF']) L.settings.confedQual[cf] = { size: 12, direct: 6, format: 'groups' };
+  for (const cf of L.confeds.filter(c => c.id !== 'EU')) { const q = buildConfedQual(L, cf, 2000, undefined, { start: 130 }); if (q) L.competitions.push(q); }
+  const M = migrateLeague(JSON.parse(JSON.stringify(L)));
+  ok(!M.competitions.some(c => c.type === 'confedqual' && c.year === 2000 && c.start > 45), 'mid-season qualifiers taken off this season');
+  simulate(M, 'year'); advanceYear(M);
+  const qs = M.competitions.filter(c => c.type === 'confedqual' && c.year === 2001);
+  ok(qs.length === 3 && qs.every(q => q.start >= 20 && q.start <= 50), 'and played in January-February 2001');
 }
 console.log(`ok — ${checks} checks`);

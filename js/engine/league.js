@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209201842';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209201842';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209201842';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings } from './tournament.js?v=20261209201842';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209201842';
-import { confedStages, genericStages } from './editions.js?v=20261209201842';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209201842';
-import { simulateGame } from './sim.js?v=20261209201842';
-import { NATION_META, curveAt, existsIn, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261209201842';
-import { WORLD } from '../world.js?v=20261209201842';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209201842';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209202358';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209202358';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209202358';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings } from './tournament.js?v=20261209202358';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209202358';
+import { confedStages, genericStages } from './editions.js?v=20261209202358';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209202358';
+import { simulateGame } from './sim.js?v=20261209202358';
+import { NATION_META, curveAt, existsIn, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261209202358';
+import { WORLD } from '../world.js?v=20261209202358';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209202358';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -903,6 +903,7 @@ export function refreshConfedQuals(league, only = null, { force = false } = {}) 
     league.competitions.push(...built);
     n++;
   }
+  deferLateQualifiers(league);
   return n;
 }
 
@@ -915,13 +916,16 @@ export function qualWindowPassed(league) {
 
 /** Older saves: unplayed qualifiers that were squeezed in after their window move to January
  *  of the championship year (next season builds them). */
-function deferLateQualifiers(league) {
+export function deferLateQualifiers(league) {
   const y = league.year;
   if (isConfedYear(y) || !qualWindowPassed(league)) return;
   const [, b] = eventWindow(league, 'confedqual');
-  for (const q of league.competitions.filter(c => c.year === y && c.type === 'confedqual' && c.qualifiesFor === `${y + 1}-CF-${c.confed}` && c.status === 'scheduled' && !c.matches.length && c.start > b)) {
+  let n = 0;
+  for (const q of league.competitions.filter(c => c.year === y && c.type === 'confedqual' && c.qualifiesFor === `${y + 1}-CF-${c.confed}` && c.status !== 'done' && !c.matches.some(m => m.result) && c.start > b)) {
     league.competitions.splice(league.competitions.indexOf(q), 1);
+    n++;
   }
+  return n;
 }
 
 /** Move this year's unplayed confederation events onto their own dates inside each window. */

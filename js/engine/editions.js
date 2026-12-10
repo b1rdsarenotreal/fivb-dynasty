@@ -246,6 +246,11 @@ const CONT_NOW = {
   men: { EU: [24, [['BUL', 'Sofia']]], AS: [12, [['JPN', 'Fukuoka']]], AF: [13, [['TUN', 'Tunis']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['CAN', 'Moncton']]] },
   women: { EU: [24, [['TUR', 'Istanbul']]], AS: [14, [['THA', 'Nakhon Ratchasima']]], AF: [12, [['KEN', 'Nairobi']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['DOM', 'Santo Domingo']]] },
 };
+/** The usual format for a continental championship of `size` teams. */
+export function confedStages(cf, size) {
+  return cf === 'EU' ? euroStages(size, 2026) : genericStages(size);
+}
+
 /** A continental championship (every even year): host, size and format. */
 export function continental(gender, cf, y) {
   if (!isConfedYear(y)) return null;

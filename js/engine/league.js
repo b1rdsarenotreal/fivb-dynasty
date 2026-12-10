@@ -1,15 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209173803';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209173803';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209173803';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209173803';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209173803';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209173803';
-import { simulateGame } from './sim.js?v=20261209173803';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209173803';
-import { WORLD } from '../world.js?v=20261209173803';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209173803';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209174451';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209174451';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209174451';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209174451';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209174451';
+import { confedStages } from './editions.js?v=20261209174451';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209174451';
+import { simulateGame } from './sim.js?v=20261209174451';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209174451';
+import { WORLD } from '../world.js?v=20261209174451';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209174451';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -564,6 +565,12 @@ export function majorSpec(league, key) {
   return { ...spec, size, ranking: s.olympicRanking != null ? +s.olympicRanking : spec.ranking, wqt: wqt?.places ? wqt : null, stages: size === 12 ? spec.stages : null };
 }
 
+/** A continental championship's format: your saved default, else the usual one for its size. */
+function confedChampFormat(league, cfId, size, spec) {
+  const base = spec?.stages && size === spec.size ? stagedFormat(spec.stages, size) : size >= 4 ? stagedFormat(confedStages(cfId, size), size) : confedFormat(size);
+  return templateFormat(league, `confed:${cfId}`, size, base);
+}
+
 /** A confederation's qualifying rules (championship size, automatic places, format). */
 export function confedQualRules(league, cfId) {
   const s = league.settings;
@@ -637,7 +644,7 @@ export function buildConfedChampionship(league, cf, y, table = rankingTable(leag
   const city = host && host === spec?.host && spec.city ? spec.city : host ? league.nations[host].city : spec?.city || null;
   const champ = makeCompetition({
     id: `${y}-CF-${cf.id}`, type: 'confed', name: `${y} ${genderWord(league.gender)} ${cf.champ || cf.short + ' Championship'}`, short: cf.champShort || `${cf.short} Championship`, year: y,
-    confed: cf.id, host, city, start: champStart, entrants, format: templateFormat(league, `confed:${cf.id}`, size, spec?.stages && size === spec.size ? stagedFormat(spec.stages, size) : spec ? stagedFormat(spec.stages, size) : confedFormat(size)), qualifiesFor: target,
+    confed: cf.id, host, city, start: champStart, entrants, format: confedChampFormat(league, cf.id, size, spec), qualifiesFor: target,
     lazy, direct: lazy ? entrants.slice() : null,
   });
   champ.fieldSize = size;
@@ -757,12 +764,30 @@ export function refreshConfedQuals(league, only = null, { force = false } = {}) 
     if (!isConfedYear(y)) {
       if (!untouched(q)) continue;
       remove(q);
-      const nq = buildConfedQual(league, cf, y, table);
+      const win = windowStarts(league, y, 'confedqual', league.confeds.map(c => c.id))[cf.id];
+      const nq = buildConfedQual(league, cf, y, table, { start: Math.max(win, nextDay(league) ?? win) });
       if (nq) league.competitions.push(nq);
       n++;
       continue;
     }
     const champ = league.competitions.find(c => c.id === `${y}-CF-${cf.id}`);
+    if (champ && untouched(champ) && q && !untouched(q)) {
+      // This year's qualifiers are already played: the championship takes the new size, its
+      // field topped up (or cut) from the qualifiers' order of finish and the world ranking.
+      const rules = confedQualRules(league, cf.id);
+      const members = table.filter(c => league.nations[c].confed === cf.id);
+      const size = Math.min(rules.size, members.length);
+      const order = liveCodes(league, [...(q.direct || []), ...(q.status === 'done' ? q.placements : q.entrants)]);
+      const host = champ.host && members.includes(champ.host) ? [champ.host] : [];
+      const ent = [...host, ...order.filter(c => !host.includes(c))];
+      for (const c of members) { if (ent.length >= size) break; if (!ent.includes(c)) ent.push(c); }
+      if (q.status !== 'done') { q.places = Math.max(0, size - (q.direct || []).length); champ.fieldSize = size; champ.direct = (q.direct || []).slice(); champ.entrantsResolved = false; champ.entrants = champ.direct.slice(); }
+      else { champ.lazy = null; champ.entrants = ent.slice(0, size); champ.fieldSize = size; }
+      champ.format = confedChampFormat(league, cf.id, size, continental(league.gender, cf.id, y));
+      resetDraw(champ);
+      n++;
+      continue;
+    }
     // A missing championship (lost to an earlier bug) is rebuilt too.
     if (champ && (!untouched(champ) || !untouched(q))) continue;
     if (!force && champ && league.competitions.some(c => c.id === `${y - 1}-CQ-${cf.id}` && c.status === 'done')) continue; // field already earned

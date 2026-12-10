@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209173803';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209173803';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209173803';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209173803';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209173803';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209173803';
+} from './engine/league.js?v=20261209174451';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209174451';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209174451';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209174451';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209174451';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209174451';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209173803';
+} from './engine/records.js?v=20261209174451';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209173803';
+} from './ui.js?v=20261209174451';
 
 let L, S;
 export function bindViews(league, state) {
@@ -512,7 +512,7 @@ function windowKind(c) {
 }
 
 function qualPlanText(plan) {
-  if (!plan.places) return `Everyone goes straight in (${plan.direct} nations); no qualifiers.`;
+  if (!plan.places) return plan.pool ? `The top ${plan.size} by world ranking (host included) go straight in; the other ${plan.pool} don't take part. To give them qualifiers, set fewer automatic places than the field.` : `Everyone goes straight in (${plan.direct} nations); no qualifiers.`;
   if (plan.format === 'playoffs') {
     const rowName = ['', 'group winners', 'top 2 in each group', 'top 3 in each group', 'top 4 in each group'][plan.rows] || `top ${plan.rows} in each group`;
     return `${plan.direct} straight in · ${plan.pool} play qualifiers in ${plan.groups} group${plan.groups === 1 ? '' : 's'} for ${plan.places} place${plan.places === 1 ? '' : 's'}: ${plan.rows ? `${rowName} qualify (${plan.groupPlaces})` : 'no one qualifies on group finish alone'}${plan.playoffPlaces ? `${plan.rows ? ', then ' : '; '}${plan.playoffSize} nations play best-of-three playoffs for the last ${plan.playoffPlaces}` : ''}`;

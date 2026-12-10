@@ -166,4 +166,16 @@ for (const gender of ['men', 'women']) {
   ok(cls.filter(m => m.place).map(m => m.place).sort((a, b) => a - b).join() === '5,7,9,11', 'place matches for 5th, 7th, 9th and 11th');
   ok(new Set(og.placements).size === 12, 'all 12 placed');
 }
+{
+  // Office change after this year's Euro qualifiers are played: the championship takes the new size.
+  const L = createLeague(1, 'men');
+  for (let i = 0; i < 6; i++) simulate(L, 'week');
+  ok(L.competitions.find(c => c.id === '2000-CQ-EU')?.status === 'done', 'Euro qualifiers played by week 6');
+  L.settings.confedQual.EU = { size: 16, direct: 8, format: 'groups' };
+  ok(refreshConfedQuals(L, ['EU'], { force: true }) === 1, 'change applied after the qualifiers');
+  const eu = L.competitions.find(c => c.id === '2000-CF-EU');
+  ok(eu.entrants.length === 16 && new Set(eu.entrants).size === 16, '16-team Euro field');
+  simulate(L, 'year');
+  ok(eu.status === 'done' && eu.placements.length === 16, 'the 16-team Euro is played');
+}
 console.log(`ok — ${checks} checks`);

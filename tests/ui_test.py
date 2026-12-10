@@ -52,6 +52,13 @@ with sync_playwright() as p:
     pg.wait_for_selector(".feature")
     assert "2000" in pg.inner_text(".clock")
     shot(pg, "01-overview-2000", False)
+    # Next season's events, a year early (preview)
+    go(pg, "competitions"); pg.select_option("[data-act-change=view-year]", "2001"); pg.wait_for_timeout(300)
+    pv = pg.evaluate("() => [...new Set([...document.querySelectorAll('a[href^=\"#c-2001\"]')].map(a => a.getAttribute('href').slice(3)))]")
+    assert "2001-CF-EU" in pv and "2001-NL" in pv, pv
+    for cid in pv:
+        go(pg, "c-" + cid); assert "Preview of next season" in pg.inner_text("#app"), cid
+    go(pg, "competitions"); pg.select_option("[data-act-change=view-year]", "2000"); pg.wait_for_timeout(200)
 
     # Enter set scores (side-out era) for the first match
     pg.click(".clock [data-scope=day]")

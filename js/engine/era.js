@@ -4,7 +4,7 @@
 import {
   COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear,
   worldChamp, olympics, continental, euroDirect, confedYearBefore, genderWord, majorName, nextOlympics,
-} from './editions.js?v=20261209163249';
+} from './editions.js?v=20261209163629';
 
 export { COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear, confedYearBefore, genderWord, majorName, nextOlympics };
 

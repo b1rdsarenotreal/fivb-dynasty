@@ -130,4 +130,16 @@ for (const gender of ['men', 'women']) {
   ok(eu.entrants.length === 20 && eu.status === 'done', 'Euro resized to 20 while its qualifiers were still to come');
   ok(nl.entrants.length === 16 && nl.status === 'done', 'VNL resized to 16');
 }
+// ---------- classification without quarterfinals ----------
+{
+  const L = createLeague(13, 'men');
+  const og = L.competitions.find(c => c.id === '2000-OG');
+  editEvent(L, og, { spec: { kind: 'groups', groups: 2, legs: 1, through: 4, round2: null, through2: 0, ko: { third: true, classification: true } } });
+  const wc = null;
+  simulate(L, 'year');
+  const cls = og.matches.filter(m => m.classif === 'cons');
+  ok(og.status === 'done' && cls.length === 8 + 4, `semifinal start: the other 8 teams play for 5th–12th (${cls.length} matches)`);
+  ok(cls.filter(m => m.place).map(m => m.place).sort((a, b) => a - b).join() === '5,7,9,11', 'place matches for 5th, 7th, 9th and 11th');
+  ok(new Set(og.placements).size === 12, 'all 12 placed');
+}
 console.log(`ok — ${checks} checks`);

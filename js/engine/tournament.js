@@ -1,8 +1,8 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209163249';
-import { applyForm, revertForm } from './form.js?v=20261209163249';
-import { shuffle } from './rng.js?v=20261209163249';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209163629';
+import { applyForm, revertForm } from './form.js?v=20261209163629';
+import { shuffle } from './rng.js?v=20261209163629';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -954,6 +954,17 @@ function advanceMain(league, comp) {
     ids.push(newMatch(comp, { away: winners[i + 1], home: winners[i], stage: koLabel(winners.length), round, ko: true, day, venue }).id);
   }
   comp.koRounds.push(ids);
+  // Round-of-16 losers play for 9th to 16th place.
+  if (comp.format.classification && main.length === 8 && !withByes && !comp.classTracks?.p9) {
+    const losers = main.map(loserOf);
+    comp.classTracks = comp.classTracks || {};
+    const t = (comp.classTracks.p9 = { label: '9th–16th place', base: 9, size: 8, rounds: [], out: [] });
+    t.rounds.push(seedOrder(8).map(([i, j]) => {
+      const m = newMatch(comp, { away: losers[j], home: losers[i], stage: '9th–16th round 1', round, ko: true, day, venue });
+      m.classif = 'p9';
+      return m.id;
+    }));
+  }
   // Quarterfinal losers play for 5th to 8th place.
   if (comp.format.classification && main.length === 4 && !withByes && !comp.classTracks?.p5) {
     const losers = main.map(loserOf);
@@ -964,6 +975,30 @@ function advanceMain(league, comp) {
     t.rounds.push(pairs.map(([a, b]) => newMatch(comp, { away: b, home: a, stage: '5th–8th semifinal', round, ko: true, day, venue }).id));
     t.rounds.flat().forEach(id => (getMatch(comp, id).classif = 'p5'));
   }
+}
+
+/** Classification bracket (8, 4 or 2 teams) for teams that missed the knockout, from `base` place down. */
+function startConsolationRows(league, comp, rest, base) {
+  const size = rest.length >= 8 ? 8 : rest.length >= 4 ? 4 : rest.length >= 2 ? 2 : 0;
+  if (!size) return;
+  const seeds = rest.slice(0, size);
+  comp.classTracks = comp.classTracks || {};
+  const t = (comp.classTracks.cons = { label: `Classification (${ordinal(base)}–${ordinal(base + size - 1)})`, base, size, rounds: [], out: rest.slice(size).map(r => r.code) });
+  const round = currentMaxRound(comp) + 1;
+  const venue = koVenue(league, comp);
+  if (size === 2) {
+    const m = newMatch(comp, { away: seeds[1].code, home: seeds[0].code, stage: `${ordinal(base)} place`, round, ko: true, day: comp.koStart, venue });
+    m.classif = 'cons';
+    m.place = base;
+    t.rounds.push([m.id]);
+    return;
+  }
+  const stage = size === 8 ? 'Classification round 1' : `${ordinal(base)}–${ordinal(base + 3)} semifinal`;
+  t.rounds.push(seedOrder(size).map(([i, j]) => {
+    const m = newMatch(comp, { away: seeds[j].code, home: seeds[i].code, stage, round, ko: true, day: comp.koStart, venue });
+    m.classif = 'cons';
+    return m.id;
+  }));
 }
 
 /** Nations knocked out in the groups play a consolation bracket for the next places. */
@@ -1001,17 +1036,27 @@ function advanceTrack(league, comp, key) {
     if (place) m.place = place;
     return m.id;
   };
-  if (last.length === 4) {
-    // 8-team consolation, first round: winners play on, losers take the last places.
-    t.out.push(...last.map(loserOf));
-    const w = last.map(winnerOf);
-    t.rounds.push([add(w[1], w[0], `${t.base}th–${t.base + 3}th semifinal`), add(w[3], w[2], `${t.base}th–${t.base + 3}th semifinal`)]);
+  const sub = m => m.sub || 0;
+  if (last.length === 4 && t.size === 8 && t.rounds.length === 1) {
+    // 8-team bracket, first round: winners play for the top four places, losers for the next four.
+    const w = last.map(winnerOf), l = last.map(loserOf);
+    const b = t.base;
+    const ids = [add(w[1], w[0], `${ordinal(b)}–${ordinal(b + 3)} semifinal`), add(w[3], w[2], `${ordinal(b)}–${ordinal(b + 3)} semifinal`),
+      add(l[1], l[0], `${ordinal(b + 4)}–${ordinal(b + 7)} semifinal`), add(l[3], l[2], `${ordinal(b + 4)}–${ordinal(b + 7)} semifinal`)];
+    ids.forEach((id, i) => (getMatch(comp, id).sub = i < 2 ? 0 : 1));
+    t.rounds.push(ids);
     return;
   }
-  // Semifinals: winners play for the top place of the track, losers for the next.
-  const base = t.base;
-  const w = last.map(winnerOf), l = last.map(loserOf);
-  t.rounds.push([add(w[1], w[0], `${ordinal(base)} place`, base), add(l[1], l[0], `${ordinal(base + 2)} place`, base + 2)]);
+  // Semifinals (one or two sets): winners play for the top place of their set, losers for the next.
+  const ids = [];
+  for (const sb of [...new Set(last.map(sub))]) {
+    const pair = last.filter(m => sub(m) === sb);
+    if (pair.length !== 2) continue;
+    const base = t.base + sb * 4;
+    const w = pair.map(winnerOf), l = pair.map(loserOf);
+    ids.push(add(w[1], w[0], `${ordinal(base)} place`, base), add(l[1], l[0], `${ordinal(base + 2)} place`, base + 2));
+  }
+  t.rounds.push(ids);
 }
 
 function tracksDone(comp) {
@@ -1292,6 +1337,11 @@ function buildStage(league, comp, idx, day) {
     comp.koStart = day;
     if (spec.venue === 'finals' && comp.finalsHost) comp.finalsVenue = true;
     buildBracket(league, comp, ent.map(r => ({ code: r.code, group: r.group, pos: r.pos })));
+    // Every place played for: the teams that didn't reach the knockout play their own bracket.
+    if (spec.classification) {
+      const rest = stageRows(league, comp, idx - 1).filter(r => !ent.some(e => e.code === r.code)).sort((a, b) => a.pos - b.pos || recordSort(a, b));
+      startConsolationRows(league, comp, rest, ent.length + 1);
+    }
     return day;
   }
   if (spec.type === 'weeks') {

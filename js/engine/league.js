@@ -1,15 +1,15 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209163629';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209163629';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209163629';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209163629';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209163629';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209163629';
-import { simulateGame } from './sim.js?v=20261209163629';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209163629';
-import { WORLD } from '../world.js?v=20261209163629';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209163629';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209164040';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209164040';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209164040';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw } from './tournament.js?v=20261209164040';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209164040';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209164040';
+import { simulateGame } from './sim.js?v=20261209164040';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209164040';
+import { WORLD } from '../world.js?v=20261209164040';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209164040';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1670,7 +1670,12 @@ export function editEvent(league, comp, { spec = null, size = null, hosts = null
   let refield = false;
   if (hosts) {
     const list = [];
-    for (const h of hosts) if (h.code && league.nations[h.code] && !list.some(x => x.code === h.code)) list.push({ code: h.code, city: (h.city || '').trim() || league.nations[h.code].city });
+    // The same nation can be listed again for each extra city.
+    for (const h of hosts) {
+      if (!h.code || !league.nations[h.code]) continue;
+      const city = (h.city || '').trim() || league.nations[h.code].city;
+      if (!list.some(x => x.code === h.code && x.city.toLowerCase() === city.toLowerCase())) list.push({ code: h.code, city });
+    }
     if (!list.length && comp.type !== 'nationsleague') throw new Error('Name at least one host.');
     comp.host = list[0]?.code || null;
     comp.city = list[0]?.city || null;

@@ -130,6 +130,16 @@ for (const gender of ['men', 'women']) {
   ok(eu.entrants.length === 20 && eu.status === 'done', 'Euro resized to 20 while its qualifiers were still to come');
   ok(nl.entrants.length === 16 && nl.status === 'done', 'VNL resized to 16');
 }
+// ---------- two cities in one host country ----------
+{
+  const L = createLeague(14, 'women');
+  const og = L.competitions.find(c => c.id === '2000-OG');
+  editEvent(L, og, { hosts: [{ code: 'AUS', city: 'Sydney' }, { code: 'AUS', city: 'Melbourne' }], finalVenue: 0 });
+  simulate(L, 'year');
+  const cities = new Set(og.matches.filter(m => !m.ko).map(m => m.venue?.city));
+  ok(cities.has('Sydney') && cities.has('Melbourne') && og.entrants.filter(c => c === 'AUS').length === 1, 'one host nation, two cities');
+  ok(og.matches.filter(m => m.ko).every(m => m.venue.city === 'Sydney'), 'finals in Sydney');
+}
 // ---------- classification without quarterfinals ----------
 {
   const L = createLeague(13, 'men');

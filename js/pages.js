@@ -2,20 +2,20 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209163629';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209163629';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209163629';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209163629';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209163629';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209163629';
+} from './engine/league.js?v=20261209164040';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209164040';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209164040';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209164040';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209164040';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209164040';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209163629';
+} from './engine/records.js?v=20261209164040';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209163629';
+} from './ui.js?v=20261209164040';
 
 let L, S;
 export function bindViews(league, state) {
@@ -859,9 +859,9 @@ function compFormat(c) {
   const hostsCard = isVNL
     ? `<div class="form-grid"><label class="field">Finals host<select id="fm-finals"><option value="">None (neutral city)</option>${c.entrants.map(code => `<option value="${code}" ${code === c.finalsHost ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('')}</select></label><label class="field">Finals city<input id="fm-finals-city" value="${esc(c.finalsCity || '')}"></label></div>`
     : `<div id="fm-hosts">${(venues.length ? venues : [null]).map(hostRow).join('')}</div>
-      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="fm-add-host">+ Add a co-host</button>
-      ${venues.length > 1 ? `<label class="field inline">Knockout and medal matches in <select id="fm-final">${venues.map((v, i) => `<option value="${i}" ${i === (c.finalVenue || 0) ? 'selected' : ''}>${esc(v.city)}</option>`).join('')}</select></label>` : ''}</div>
-      <p class="small muted">Pools are shared out over the host cities in turn, and each co-host is drawn into its own group.${c.type === 'worldcup' || c.type === 'olympics' ? ' Co-hosts qualify automatically.' : ''}</p>`;
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="fm-add-host">+ Add a host city</button>
+      ${venues.length > 1 ? `<label class="field inline">Knockout and medal matches in <select id="fm-final">${venues.map((v, i) => `<option value="${i}" ${i === (c.finalVenue || 0) ? 'selected' : ''}>${esc(v.city)}, ${esc(N(v.code).name)}</option>`).join('')}</select></label>` : ''}</div>
+      <p class="small muted">For a second city in the same country, add a row with the same nation and the other city; for co-hosts, pick another nation. Pools are shared out over the host cities in turn, and each co-host nation is drawn into its own group.${c.type === 'worldcup' || c.type === 'olympics' ? ' Co-hosts qualify automatically.' : ''}</p>`;
   return `<section class="card" id="fm"><h2>Hosts &amp; venues</h2>${hostsCard}</section>
   <section class="card"><h2>Teams &amp; format</h2>
     <p class="muted">Any numbers work: groups of different sizes, any number of teams through, and knockouts of any size, with byes for the top seeds when it isn't 2, 4, 8, 16 or 32. Saving remakes the draw.</p>

@@ -5,6 +5,8 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
+import { editEvent } from '../js/engine/league.js';
+import { checkSpec } from '../js/engine/formats.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
 
 const END = +(process.env.END || 2032);
@@ -83,5 +85,38 @@ for (const gender of ['men', 'women']) {
   const copy = migrateLeague(JSON.parse(JSON.stringify(L)));
   ok(copy.year === L.year && copy.gender === gender, 'save round trip');
   console.log(`${gender}: ${L.year - 1990} seasons, ${L.competitions.length} competitions`);
+}
+// ---------- format builder, byes and co-hosts ----------
+{
+  const L = createLeague(11, 'men');
+  // Play to the 2001 World Championship and rebuild it: 5 groups (uneven), 7 through to a knockout (one bye),
+  // co-hosted by Italy (Rome) and Bulgaria (Sofia), final in Sofia, 30 teams.
+  simulate(L, 'year'); advanceYear(L);
+  const wc = L.competitions.find(c => c.id === '2001-WC');
+  editEvent(L, wc, { size: 30, hosts: [{ code: 'ITA', city: 'Rome' }, { code: 'BUL', city: 'Sofia' }], finalVenue: 1,
+    spec: { kind: 'groups', groups: 5, legs: 1, through: 7, round2: null, through2: 0, ko: { third: true, classification: false } }, saveDefault: true });
+  ok(wc.entrants.length === 30 && wc.entrants.includes('ITA') && wc.entrants.includes('BUL'), 'co-hosts qualify; 30 teams');
+  simulate(L, 'year');
+  ok(wc.status === 'done', 'custom World Championship completes');
+  ok(wc.groups.filter(g => !g.stage).length === 5 && wc.groups.filter(g => !g.stage).map(g => g.teams.length).sort().join() === '6,6,6,6,6', '5 groups of 6');
+  const gi = t => wc.groups.findIndex(g => g.teams.includes(t));
+  ok(gi('ITA') !== gi('BUL'), 'co-hosts drawn into different groups');
+  const venues = new Set(wc.matches.filter(m => !m.ko).map(m => m.venue?.city));
+  ok(venues.has('Rome') && venues.has('Sofia'), 'pools spread over both host cities');
+  ok(wc.matches.filter(m => m.ko).every(m => m.venue?.city === 'Sofia'), 'knockout in the chosen final venue');
+  ok(wc.koPlan && wc.koPlan.filter(p => p.bye).length === 1 && wc.koRounds[0].length === 3, '7-team knockout: one bye, three quarterfinals');
+  ok(wc.placements.length === 30 && new Set(wc.placements).size === 30, 'every team placed');
+  ok(L.settings.formats.worldcup && L.settings.worldCupSize === 30, 'saved as the default');
+  advanceYear(L); simulate(L, 'year'); advanceYear(L);
+  const wc3 = L.competitions.find(c => c.id === '2003-WC');
+  ok(wc3.entrants.length === 30 && wc3.format.spec?.groups === 5, 'the next World Championship uses the saved default');
+  simulate(L, 'year'); advanceYear(L);
+  // A 12-team Olympics with a second round (results carried over), then a 6-team knockout.
+  const og = L.competitions.find(c => c.id === '2004-OG');
+  editEvent(L, og, { spec: { kind: 'groups', groups: 2, legs: 1, through: 8, round2: { groups: 2, carry: true }, through2: 6, ko: { third: true } } });
+  simulate(L, 'year');
+  ok(og.status === 'done' && og.koPlan?.filter(p => p.bye).length === 2, '6-team knockout after a second round: two byes');
+  ok(og.groups.some(g => g.carryFrom), 'second round carries results over');
+  ok(checkSpec({ kind: 'groups', groups: 7, through: 4, ko: {} }, 12).length > 0, 'impossible formats are refused');
 }
 console.log(`ok — ${checks} checks`);

@@ -42,6 +42,15 @@ Real hosts are used where they fit: the real Olympic hosts (Sydney 2000 … Los 
 
 Not part of this structure: the World League, Grand Prix, World Cup, Grand Champions Cup and Challenger Cup.
 
+## Changing an event (Format tab)
+
+Before an event's first result you can change, on its **Format** tab:
+
+- **Hosts & venues:** any number of host nations, each with its own city. Pools are shared out over the host cities, each co-host is drawn into its own group, and you choose where the knockout and medal matches are played. Co-hosts of a World Championship or Olympics qualify automatically.
+- **Teams:** the size of a World Championship, Olympics or continental championship (the field is rebuilt from qualifying and the ranking).
+- **Format:** any number of groups (sizes as even as possible: 30 teams in 4 groups gives 8, 8, 7, 7), single or double round robin, how many teams go through (top of each group plus the best of the next place), an optional second group round with results carried over, and a knockout of any size: when it isn't 2, 4, 8, 16 or 32, the top seeds get byes. Or a straight knockout, or a league table in weekly pools with finals (VNL style).
+- **Use for future events:** saves the format (and size) as the default for every later edition of that event; the Office lets you go back to the FIVB format.
+
 ## Matches
 
 - Simulated rally by rally, best of five, rally-point scoring: sets to 25, the fifth to 15, win by two.

@@ -1,20 +1,21 @@
 // Page views for the federation. Each returns an HTML string for #app.
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
-  isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209161119';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209161119';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209161119';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209161119';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209161119';
+  sizeEditable, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
+} from './engine/league.js?v=20261209162817';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209162817';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209162817';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209162817';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209162817';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209162817';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209161119';
+} from './engine/records.js?v=20261209162817';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209161119';
+} from './ui.js?v=20261209162817';
 
 let L, S;
 export function bindViews(league, state) {
@@ -50,6 +51,8 @@ function hostLine(c) {
   if (c.type === 'friendly') return 'Various venues';
   if (!c.host && (c.lazy === 'lcq' || c.lazy === 'cc' || c.lazy === 'cf')) return 'Host named once the field is set';
   if (c.format.groupHosts) return c.groupHosts ? `Groups hosted in ${[...new Set(c.groupHosts.map(h => N(h).city))].map(esc).join(' · ')}` : 'Each group hosted by its top-ranked nation';
+  const co = (c.coHosts || []).filter(h => N(h.code));
+  if (co.length) return [{ code: c.host, city: c.city }, ...co].map(h => `${esc(h.city)}, ${esc(N(h.code).name)}`).join(' · ');
   return c.host ? `${esc(c.city)}, ${esc(N(c.host).name)}` : '';
 }
 const PRESTIGE = ['olympics', 'worldcup', 'vwc', 'gcc', 'confed', 'nationsleague', 'challenger'];
@@ -545,7 +548,7 @@ export function comp(id) {
   else if (tab === 'qual') body = compQual(c);
   else if (tab === 'playoffs') body = playoffCard(c);
   else if (tab === 'draw') body = compDraw(c);
-  else if (tab === 'format') body = compFormat(c) + bracketBuilder(c);
+  else if (tab === 'format') body = compFormat(c) + (!isStaged(c) && [2, 4, 8, 16, 32].includes(c.format.koSize) && c.format.groups ? bracketBuilder(c) : '');
   else body = compOverview(c);
   const isCur = c.year === L.year;
   return `
@@ -605,6 +608,7 @@ function compOverview(c) {
     : c.type === 'nationsleague' && c.poolHosts
     ? `<section class="card"><h2>Host cities</h2><div class="venues">${c.poolHosts.map((w, i) => `<div class="venue"><small>Week ${i + 1} · from ${dayLabel(c.year, weekStart(c, i), { weekday: false })}</small>${w.map(h => `<span>${flag(h, 24)} ${esc(N(h).city)}</span>`).join('')}</div>`).join('')}<div class="venue gold"><small>Finals · from ${dayLabel(c.year, c.start + c.format.koStartOffset, { weekday: false })}</small><span>${flag(c.finalsHost, 24)} ${esc(N(c.finalsHost).city)}</span></div></div></section>`
     : c.format.groupHosts ? `<section class="card"><h2>Venues</h2>${c.groupHosts ? `<div class="venues">${c.groupHosts.map((h, gi) => `<div class="venue"><small>${esc(c.groups[gi].name)}</small><span>${flag(h, 24)} ${esc(N(h).city)}</span></div>`).join('')}</div>` : '<p class="muted">Each group is played at the home of its top-ranked nation, named in the draw.</p>'}</section>`
+    : c.coHosts?.length ? `<section class="card"><h2>Venues</h2><div class="venues">${[{ code: c.host, city: c.city }, ...c.coHosts].map((h, i) => `<div class="venue ${i === (c.finalVenue || 0) ? 'gold' : ''}"><small>${i === (c.finalVenue || 0) ? 'Finals' : 'Pools'}</small><span>${flag(h.code, 24)} ${esc(h.city)}, ${esc(N(h.code).name)}</span></div>`).join('')}</div></section>`
     : c.host ? `<section class="card"><h2>Venue</h2><div class="venue-big">${flag(c.host, 72)}<div><b>${esc(c.city)}</b><span>${esc(N(c.host).name)}</span><small class="muted">${eventDates(c)}</small></div></div></section>` : '';
   return `
   ${champ && isQual(c) ? `<section class="champion" style="--tc:${teamColors(champ).main}"><div class="ch-flag">${flag(champ, 132)}</div><div class="ch-text"><small>Qualified for the ${esc(qualTarget(c))}</small><h2>${c.qualified.map(q => esc(N(q).name)).join(' & ')}</h2><p>${fin ? `Won the final ${Math.max(fin.result.away, fin.result.home)}–${Math.min(fin.result.away, fin.result.home)} against ${esc(N(c.placements[1]).name)}` : `${c.places === 1 ? 'Topped the qualifying' : 'Through from the qualifying groups'}`}</p></div>${trophy(c.type, 96)}</section>` : ''}
@@ -840,31 +844,71 @@ function groupsGrid(c, movable) {
 
 // ---------- format ----------
 function compFormat(c) {
-  const f = c.format;
-  const n = c.entrants.length;
-  if (isStaged(c)) return `<section class="card"><h2>Format</h2><p>Today's FIVB format:</p><ul class="stage-list">${describeStages(c)}</ul><p class="small muted">These formats follow the FIVB's current structure and can't be edited here.</p></section>`;
-  if (!canEdit(c)) {
-    return `<section class="card"><h2>Format</h2><p>The format is fixed now that results are in.</p><dl><dt>Groups</dt><dd>${f.pools ? 'Pool weeks' : f.groups || 'None (knockout only)'}</dd><dt>Knockout</dt><dd>${f.koSize ? `${f.koSize} nations` : 'None'}</dd><dt>Bronze game</dt><dd>${f.thirdPlace ? 'Yes' : 'No'}</dd><dt>Opens</dt><dd>${dayLabel(c.year, c.start)}</dd>${c.host ? `<dt>Host</dt><dd>${team(c.host)} · ${esc(c.city)}</dd>` : ''}</dl></section>`;
-  }
-  const maxG = n ? Math.floor(n / 3) : 8;
+  const n = c.entrants.length || c.fieldSize || 0;
+  const desc = isStaged(c) ? `<ul class="stage-list">${describeStages(c)}</ul>` : `<p>${esc(specSummary(formatToSpec(c.format, n), n))}</p>`;
+  if (!canEdit(c)) return `<section class="card"><h2>Format</h2><p class="muted">Fixed now that results are in.</p>${desc}</section>`;
+  const spec = formatToSpec(c.format, n);
+  const isLeague = spec.kind === 'league';
+  const venues = [c.host ? { code: c.host, city: c.city } : null, ...(c.coHosts || [])].filter(Boolean);
+  const all = Object.values(L.nations).filter(x => !x.defunct).sort((a, b) => a.name.localeCompare(b.name));
+  const hostRow = (h, i) => `<div class="fm-host" data-row><select data-fm="hcode" aria-label="Host nation"><option value="">Choose a nation…</option>${all.map(x => `<option value="${x.code}" ${x.code === h?.code ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select><input data-fm="hcity" placeholder="City" value="${esc(h?.city || '')}" aria-label="Host city">${i ? '<button class="btn sm ghost" data-act="fm-del-host" title="Remove this host">✕</button>' : '<span class="small muted">Main host</span>'}</div>`;
   const date = new Date(Date.UTC(c.year, 0, c.start)).toISOString().slice(0, 10);
-  const nationOpts = (sel, pool) => pool.map(code => `<option value="${code}" ${code === sel ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('');
-  const all = Object.values(L.nations).sort((a, b) => a.name.localeCompare(b.name)).map(x => x.code);
-  return `<section class="card"><h2>Format</h2>
-    <p class="muted">Change how this edition runs. Saving clears the draw (and any fixtures), so it is made again with the new format. Locked once the first result is in.</p>
+  const num = (id, v, lo, hi) => `<input type="number" id="${id}" min="${lo}" max="${hi}" value="${v}" style="width:5.5em">`;
+  const chk = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
+  const isVNL = c.type === 'nationsleague';
+  const hostsCard = isVNL
+    ? `<div class="form-grid"><label class="field">Finals host<select id="fm-finals"><option value="">None (neutral city)</option>${c.entrants.map(code => `<option value="${code}" ${code === c.finalsHost ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('')}</select></label><label class="field">Finals city<input id="fm-finals-city" value="${esc(c.finalsCity || '')}"></label></div>`
+    : `<div id="fm-hosts">${(venues.length ? venues : [null]).map(hostRow).join('')}</div>
+      <div class="row" style="margin-top:8px"><button class="btn sm" data-act="fm-add-host">+ Add a co-host</button>
+      ${venues.length > 1 ? `<label class="field inline">Knockout and medal matches in <select id="fm-final">${venues.map((v, i) => `<option value="${i}" ${i === (c.finalVenue || 0) ? 'selected' : ''}>${esc(v.city)}</option>`).join('')}</select></label>` : ''}</div>
+      <p class="small muted">Pools are shared out over the host cities in turn, and each co-host is drawn into its own group.${c.type === 'worldcup' || c.type === 'olympics' ? ' Co-hosts qualify automatically.' : ''}</p>`;
+  return `<section class="card" id="fm"><h2>Hosts &amp; venues</h2>${hostsCard}</section>
+  <section class="card"><h2>Teams &amp; format</h2>
+    <p class="muted">Any numbers work: groups of different sizes, any number of teams through, and knockouts of any size, with byes for the top seeds when it isn't 2, 4, 8, 16 or 32. Saving remakes the draw.</p>
     <div class="form-grid">
-      ${f.pools ? '' : `<label class="field">Groups<select id="fm-groups">${Array.from({ length: maxG + 1 }, (_, g) => `<option value="${g}" ${g === f.groups ? 'selected' : ''}>${g === 0 ? 'None (knockout only)' : `${g} group${g > 1 ? 's' : ''}${n ? ` of ~${Math.round(n / g)}` : ''}`}</option>`).join('')}</select></label>`}
-      <label class="field">Knockout<select id="fm-ko">${[0, 2, 4, 8, 16, 32].filter(k => !n || k <= n).map(k => `<option value="${k}" ${k === f.koSize ? 'selected' : ''}>${k ? `${k} nations` : 'None (groups decide it)'}</option>`).join('')}</select></label>
-      <label class="check"><input type="checkbox" id="fm-third" ${f.thirdPlace ? 'checked' : ''}> Bronze medal game</label>
-      ${f.pools ? '' : `<label class="check"><input type="checkbox" id="fm-ghosts" ${f.groupHosts ? 'checked' : ''}> Each group hosted by its top seed</label>`}
-      ${f.pools || !f.groups || !f.koSize ? '' : `<label class="check"><input type="checkbox" id="fm-class" ${f.classification ? 'checked' : ''}> Classification games (5th–8th place for quarterfinal losers, consolation bracket for group-stage exits)</label>`}
-      <label class="field">Opening day<input type="date" id="fm-start" value="${date}" min="${c.year}-01-01" max="${c.year}-12-31"></label>
-      ${f.pools ? `<label class="field">Finals host<select id="fm-finals">${nationOpts(c.finalsHost, c.entrants)}</select></label>` : `<label class="field">Host nation<select id="fm-host"><option value="">No host (neutral)</option>${nationOpts(c.host, all)}</select></label><label class="field">Host city<input id="fm-city" value="${esc(c.city || '')}"></label>`}
+      <label class="field">Teams${sizeEditable(c) ? num('fm-size', n, 2, 64) : `<input value="${n}" disabled style="width:5.5em" title="Set by qualifying">`}</label>
+      <label class="field">Format<select id="fm-kind" data-act-change="fm-preview">${[['groups', 'Groups, then knockout or table'], ['knockout', 'Knockout only'], ...(isVNL || isLeague ? [['league', 'League table in weekly pools, then finals']] : [])].map(([k, l]) => `<option value="${k}" ${k === spec.kind ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
+      <label class="field">Opening day<input type="date" id="fm-start" value="${date}"></label>
     </div>
-    <div class="row" style="margin-top:14px"><button class="btn primary" data-act="save-format" data-comp="${c.id}">Save format</button></div></section>`;
+    <div class="fm-part" data-kind="groups" ${spec.kind === 'groups' ? '' : 'hidden'}>
+      <h3>Group stage</h3>
+      <div class="form-grid">
+        <label class="field">Groups${num('fm-groups', spec.groups || 4, 1, 16)}</label>
+        <label class="field">Matches<select id="fm-legs"><option value="1" ${spec.legs !== 2 ? 'selected' : ''}>Single round robin</option><option value="2" ${spec.legs === 2 ? 'selected' : ''}>Double round robin</option></select></label>
+        <label class="field">Teams through${num('fm-through', spec.through || 8, 0, 64)}</label>
+      </div>
+      <h3>Second group round</h3>
+      ${chk('fm-r2', !!spec.round2, 'Play a second round of groups')}
+      <div class="form-grid">
+        <label class="field">Groups${num('fm-r2groups', spec.round2?.groups || 2, 1, 8)}</label>
+        <label class="field">Teams through${num('fm-through2', spec.through2 || 4, 2, 64)}</label>
+        ${chk('fm-carry', spec.round2?.carry, 'Carry over results between teams from the same group')}
+      </div>
+    </div>
+    <div class="fm-part" data-kind="league" ${spec.kind === 'league' ? '' : 'hidden'}>
+      <h3>League</h3>
+      <div class="form-grid">
+        <label class="field">Weeks${num('fm-weeks', spec.weeks || 3, 1, 8)}</label>
+        <label class="field">Pool size${num('fm-pool', spec.pool || 6, 2, 18)}</label>
+        <label class="field">Matches a week${num('fm-perweek', spec.perWeek || 4, 1, 17)}</label>
+        <label class="field">Teams in the finals${num('fm-finalsteams', spec.finalsTeams || 8, 0, 18)}</label>
+        <label class="field">Finals<select id="fm-finalskind"><option value="ko" ${spec.finalsKind !== 'pools' && spec.finalsKind !== 'table' ? 'selected' : ''}>Knockout</option><option value="pools" ${spec.finalsKind === 'pools' ? 'selected' : ''}>Pools, then semifinals</option><option value="table" ${spec.finalsKind === 'table' ? 'selected' : ''}>Round robin</option></select></label>
+      </div>
+    </div>
+    <div class="fm-part" data-kind="groups knockout">
+      <h3>Knockout</h3>
+      ${chk('fm-ko', spec.kind === 'knockout' || !!spec.ko, 'Finish with a knockout (otherwise the last table decides)')}
+      ${chk('fm-third', spec.ko?.third !== false, 'Bronze medal match')}
+      ${chk('fm-class', spec.ko?.classification, '5th–8th place matches for quarterfinal losers')}
+    </div>
+    <p class="hint" id="fm-preview">${esc(specSummary(spec, n))}</p>
+    ${chk('fm-default', false, `Use this format${sizeEditable(c) && c.type !== 'confed' ? ' and number of teams' : ''} for future ${esc(compLabel(c))} events too`)}
+    <div class="row" style="margin-top:12px"><button class="btn primary" data-act="save-format" data-comp="${c.id}">Save</button>${L.settings.formats?.[templateKeyOf(c)] ? `<button class="btn" data-act="fm-reset-default" data-key="${templateKeyOf(c)}">Go back to the FIVB format for future events</button>` : ''}</div>
+  </section>
+  <section class="card"><h2>Now</h2>${desc}</section>`;
 }
+const templateKeyOf = c => (c.type === 'confed' || c.type === 'confedqual' ? `${c.type}:${c.confed}` : c.type);
 
-// ---------- qualifying playoffs ----------
 function playoffCard(c) {
   const g = c.format.groups;
   const pp = playoffPlan(c.places, g);

@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209161119';
-import { rankingTable } from './engine/rankings.js?v=20261209161119';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209161119';
-import { winProbability } from './engine/sim.js?v=20261209161119';
-import { formatTime } from './engine/time.js?v=20261209161119';
-import { FLAGS } from './flags.js?v=20261209161119';
-import { WORLD_FLAGS } from './world.js?v=20261209161119';
-import { setScores } from './engine/sim.js?v=20261209161119';
+import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209162817';
+import { rankingTable } from './engine/rankings.js?v=20261209162817';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209162817';
+import { winProbability } from './engine/sim.js?v=20261209162817';
+import { formatTime } from './engine/time.js?v=20261209162817';
+import { FLAGS } from './flags.js?v=20261209162817';
+import { WORLD_FLAGS } from './world.js?v=20261209162817';
+import { setScores } from './engine/sim.js?v=20261209162817';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -222,14 +222,17 @@ export function matchRow(comp, m, { showComp = false, showDate = false, time = n
 // ---------- bracket ----------
 export function bracket(comp) {
   if (!comp.koRounds.length) return '';
-  const size = comp.koRounds[0].length * 2;
+  const size = comp.koPlan ? comp.koPlan.length * 2 : comp.koRounds[0].length * 2;
   const rounds = comp.koRounds.map(ids => ids.map(id => comp.matches.find(x => x.id === id)));
+  const byeBox = code => `<div class="bgame bye"><div class="bg-head"><span>Bye</span></div><div class="bg-row won"><span class="team">${flag(code, 24)}<a class="team-link" href="#nation-${code}">${esc(L.nations[code].name)}</a></span><span class="bg-r">→</span></div><div class="bg-row"><span class="muted small">straight into the next round</span></div></div>`;
   const planned = [];
   for (let n = size; n >= 2; n /= 2) planned.push(n);
   const col = (ms, n, i) => {
     const day = koRoundDay(comp, i);
     const name = n === 2 ? (comp.places && comp.type !== 'confed' ? 'Final' : 'Medal games') : n === 4 ? 'Semifinals' : n === 8 ? 'Quarterfinals' : `Round of ${n}`;
-    const games = ms
+    const games = i === 0 && comp.koPlan
+      ? comp.koPlan.map(p => (p.bye ? byeBox(p.bye) : bgame(comp, comp.matches.find(x => x.id === p.id)))).join('')
+      : ms
       ? ms.map(m => bgame(comp, m)).join('')
       : Array.from({ length: n / 2 }, () => '<div class="bgame tbd"><div class="bg-head"><span>To be decided</span></div><div class="bg-row"><span class="muted">—</span></div><div class="bg-row"><span class="muted">—</span></div></div>').join('');
     return `<div class="round"><h4>${name} <span class="muted">${dayLabel(comp.year, day)}</span></h4><div class="round-games">${games}</div></div>`;

@@ -1,15 +1,16 @@
 import {
-  simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
+  editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209161119';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209161119';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209161119';
-import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209161119';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209161119';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209161119';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209161119';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209161119';
-import * as P from './pages.js?v=20261209161119';
+} from './engine/league.js?v=20261209162817';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209162817';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209162817';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209162817';
+import { refreshAllPoints, rankingTable } from './engine/rankings.js?v=20261209162817';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209162817';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209162817';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209162817';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209162817';
+import * as P from './pages.js?v=20261209162817';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -443,34 +444,42 @@ const actions = {
   },
   'save-format'(el) {
     const c = findCompetition(L, el.dataset.comp);
-    const v = id => document.getElementById(id);
-    const dt = v('fm-start')?.value;
-    const patch = {
-      koSize: v('fm-ko')?.value,
-      thirdPlace: v('fm-third')?.checked,
-      groupHosts: v('fm-ghosts') ? v('fm-ghosts').checked : undefined,
-      classification: v('fm-class') ? v('fm-class').checked : undefined,
-      start: dt ? Math.round((Date.parse(dt) - Date.UTC(c.year, 0, 0)) / 86400000) : null,
-    };
-    if (v('fm-groups')) patch.groups = v('fm-groups').value;
-    if (v('fm-host')) {
-      patch.host = v('fm-host').value || null;
-      patch.city = v('fm-city').value.trim() || (patch.host ? N(patch.host).city : null);
-      if (patch.host && patch.host !== c.host && v('fm-city').value.trim() === (c.city || '')) patch.city = N(patch.host).city;
-    }
-    if (v('fm-finals')) patch.finalsHost = v('fm-finals').value;
     try {
-      setFormat(L, c, patch);
+      const f = readFormatForm(c);
+      editEvent(L, c, f);
+      if (c.type === 'nationsleague' && document.getElementById('fm-finals')) {
+        c.finalsHost = document.getElementById('fm-finals').value || null;
+        c.finalsCity = document.getElementById('fm-finals-city').value.trim() || (c.finalsHost ? N(c.finalsHost).city : c.finalsCity);
+      }
       if (entrantsReady(L, c)) {
         resolveEntrants(L, c);
         if (c.entrants.length >= 2) makeDraw(L, c);
       }
-      toast('Format saved. The draw is ready to be made again.');
+      toast(`Saved${f.saveDefault ? ', and set as the default for future editions' : ''}. The draw will be made again.`);
       S.compTab = 'draw';
       commit();
     } catch (e) {
       toast(e.message, 'error');
     }
+  },
+  'fm-add-host'() {
+    const box = document.getElementById('fm-hosts');
+    const first = box?.querySelector('[data-row]');
+    if (!first) return;
+    const row = first.cloneNode(true);
+    row.querySelector('select').value = '';
+    row.querySelector('input').value = '';
+    const tail = row.lastElementChild;
+    tail.outerHTML = '<button class="btn sm ghost" data-act="fm-del-host" title="Remove this host">✕</button>';
+    box.appendChild(row);
+  },
+  'fm-del-host'(el) {
+    el.closest('[data-row]')?.remove();
+  },
+  'fm-reset-default'(el) {
+    clearTemplate(L, el.dataset.key);
+    toast('Future editions will use the FIVB format again.');
+    commit();
   },
   'friendly-form'() {
     openFriendly();
@@ -529,7 +538,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209161119');
+        S.world = await import('./world.js?v=20261209162817');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -744,7 +753,46 @@ const actions = {
   },
 };
 
+/** Read the Format tab into an editEvent() request. */
+function readFormatForm(c) {
+  const v = id => document.getElementById(id);
+  const n = id => Math.round(+v(id)?.value || 0);
+  const kind = v('fm-kind').value;
+  let spec;
+  if (kind === 'knockout') spec = { kind, ko: { third: v('fm-third').checked } };
+  else if (kind === 'league') spec = { kind, weeks: n('fm-weeks'), pool: n('fm-pool'), perWeek: n('fm-perweek'), every: 14, finalsTeams: n('fm-finalsteams'), finalsKind: v('fm-finalskind').value, ko: { third: v('fm-third').checked } };
+  else spec = {
+    kind, groups: n('fm-groups'), legs: n('fm-legs') || 1, through: v('fm-ko').checked || v('fm-r2').checked ? n('fm-through') : 0,
+    round2: v('fm-r2').checked ? { groups: n('fm-r2groups'), carry: v('fm-carry').checked } : null, through2: n('fm-through2'),
+    ko: v('fm-ko').checked ? { third: v('fm-third').checked, classification: v('fm-class').checked } : null,
+  };
+  const hosts = document.getElementById('fm-hosts') ? [...document.querySelectorAll('#fm-hosts [data-row]')].map(r => ({ code: r.querySelector('[data-fm=hcode]').value, city: r.querySelector('[data-fm=hcity]').value })).filter(h => h.code) : null;
+  const dt = v('fm-start')?.value;
+  return {
+    spec, hosts, size: v('fm-size') ? n('fm-size') : null, finalVenue: v('fm-final') ? n('fm-final') : null,
+    start: dt ? Math.round((Date.parse(dt) - Date.UTC(c.year, 0, 0)) / 86400000) : null, saveDefault: v('fm-default')?.checked,
+  };
+}
+/** Live summary of the format being built. */
+function formatPreview() {
+  const box = document.getElementById('fm-preview');
+  if (!box) return;
+  const kind = document.getElementById('fm-kind').value;
+  document.querySelectorAll('.fm-part').forEach(p => (p.hidden = !p.dataset.kind.split(' ').includes(kind)));
+  const id = location.hash.slice(3);
+  const c = findCompetition(L, decodeURIComponent(id));
+  if (!c) return;
+  try {
+    const f = readFormatForm(c);
+    const size = f.size || c.entrants.length || c.fieldSize || 0;
+    const errs = checkSpec(f.spec, size);
+    box.textContent = errs.length ? errs[0] : specSummary(f.spec, size) + (f.spec.kind === 'groups' && (f.spec.ko || f.spec.round2) ? `. Through: ${advanceText(f.spec.through, f.spec.groups)}${f.spec.round2 && f.spec.ko ? `, then ${advanceText(f.spec.through2, f.spec.round2.groups)} of the second round` : ''}.` : '.');
+    box.classList.toggle('bad', errs.length > 0);
+  } catch {}
+}
+
 const changeActions = {
+  'fm-preview'() { formatPreview(); },
   'admit-pick'(el) {
     S.worldPick = el.value || null;
     const ovr = document.getElementById('ad-ovr')?.value;
@@ -844,6 +892,12 @@ document.addEventListener('change', e => {
   if (e.target.id === 'import-file' && e.target.files[0]) importLeague(e.target.files[0]).then(loadInto).catch(err => toast(err.message, 'error'));
 });
 
+document.addEventListener('input', e => {
+  if (e.target.closest?.('#app') && document.getElementById('fm-preview') && e.target.matches('input, select')) formatPreview();
+});
+document.addEventListener('change', e => {
+  if (document.getElementById('fm-preview') && e.target.matches?.('input[type=checkbox], select')) formatPreview();
+});
 let searchT;
 document.addEventListener('input', e => {
   if (e.target.id !== 'member-search') return;

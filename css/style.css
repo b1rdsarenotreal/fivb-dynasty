@@ -645,3 +645,11 @@ details.howto > div p { margin: 0 0 8px; } details.howto > div p:last-child { ma
 .ls th { white-space: nowrap; }
 .hint { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
 .fan-note { padding: 18px 24px 28px; text-align: center; color: var(--muted); font-size: 12.5px; }
+.fm-host { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+.fm-host select { flex: 1 1 220px; min-height: 40px; }
+.fm-host input { flex: 1 1 160px; min-height: 40px; }
+.fm-part h3 { margin: 18px 0 8px; }
+.hint.bad { border-color: var(--bad); color: var(--bad); }
+.bgame.bye { opacity: .85; border-style: dashed; }
+.stage-list { margin: 8px 0 0; padding-left: 20px; }
+.stage-list li { margin-bottom: 6px; }

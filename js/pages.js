@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209203620';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209203620';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209203620';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209203620';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209203620';
-import { realHost } from './engine/era.js?v=20261209203620';
-import { bindLeague } from './ui.js?v=20261209203620';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209203620';
+} from './engine/league.js?v=20261209205041';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209205041';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209205041';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209205041';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209205041';
+import { realHost } from './engine/era.js?v=20261209205041';
+import { bindLeague } from './ui.js?v=20261209205041';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209205041';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209203620';
+} from './engine/records.js?v=20261209205041';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209203620';
+} from './ui.js?v=20261209205041';
 
 let L, S;
 export function bindViews(league, state) {
@@ -47,10 +47,19 @@ function previewLeague() {
     else if (c.type === 'confed') fixed = !!(continentalSpec(g, c.confed, y)?.host || confedHost(real, c.confed, y));
     else if (c.type === 'nationsleague') { fixed = true; if (!annualSpec(g, y)?.divisions?.[0]?.finalsHost) { c.finalsCity = null; c.finalsTbd = true; } }
     else if (c.type === 'challenger') fixed = !!(c.host && c.realCity);
+    if (real.plans?.[c.id]) c.planned = true;
+    if (real.plans?.[c.id]?.hosts?.length) fixed = true;
     if (!fixed) { c.host = null; c.city = null; c.coHosts = []; c.previewTbd = true; }
   }
   previewCache = { of: real, year: real.year, league: PL };
   return PL;
+}
+/** A competition of next season's preview (for the Format tab's live summary and saving plans). */
+export function previewComp(id) {
+  return findCompetition(previewLeague(), id);
+}
+export function previewLeagueData() {
+  return previewLeague();
 }
 /** Render with the preview league in place of the real one. */
 function withPreview(fn) {
@@ -603,7 +612,7 @@ export function comp(id) {
   const hasQual = c.type === 'worldcup' || c.type === 'olympics' || c.qualifiesFor;
   const hasQualTab = hasQual || c.places || c.type === 'challenger';
   const tabs = [['overview', 'Overview'], ...(c.type !== 'friendly' ? [['draw', 'Draw']] : []), ['matches', 'Matches'], ...(c.groups.length && c.status !== 'scheduled' ? [['groups', c.format.pools || c.type === 'confedcup' ? 'Table' : 'Groups']] : []), ...(c.format.koSize ? [['bracket', 'Knockout']] : []), ...(c.format.playoffs ? [['playoffs', 'Playoffs']] : []), ...(hasQualTab ? [['qual', 'Qualification']] : []), ...(c.type !== 'friendly' ? [['format', 'Format']] : [])];
-  if (c.preview) for (let i = tabs.length - 1; i >= 0; i--) if (!['overview', 'qual'].includes(tabs[i][0])) tabs.splice(i, 1);
+  if (c.preview) for (let i = tabs.length - 1; i >= 0; i--) if (!['overview', 'qual', 'format'].includes(tabs[i][0])) tabs.splice(i, 1);
   const tab = S.compTab && tabs.some(t => t[0] === S.compTab) ? S.compTab : 'overview';
   let body;
   if (tab === 'matches') body = compMatches(c);
@@ -614,7 +623,7 @@ export function comp(id) {
   else if (tab === 'draw') body = compDraw(c);
   else if (tab === 'format') body = compFormat(c) + (!isStaged(c) && [2, 4, 8, 16, 32].includes(c.format.koSize) && c.format.groups ? bracketBuilder(c) : '');
   else body = compOverview(c) + vnlHostsCard(c);
-  if (c.preview) body = `<section class="card hint-card"><p><b>Preview of next season.</b> This is how the ${c.year} event looks from today: the field is projected from this season's results and the world ranking, and qualifying still to be played isn't in it yet. Hosts not yet decided show as “to be decided”. Everything is set for real when the ${c.year} season begins.</p></section>` + body;
+  if (c.preview) body = `<section class="card hint-card"><p><b>Preview of next season.</b> This is how the ${c.year} event looks from today: the field is projected from this season's results and the world ranking, and qualifying still to be played isn't in it yet. Hosts not yet decided show as “to be decided”. Everything is set for real when the ${c.year} season begins.${c.type !== 'confedcup' ? ' You can already set the hosts, host cities, pool cities and format on the Format tab: they’re applied when the season begins.' : ''}${c.planned ? ' <b>Your planned changes are included.</b>' : ''}</p></section>` + body;
   const isCur = c.year === L.year && !c.preview;
   return `
   <section class="feature small" style="--ec:${EVENT_COLORS[c.type]}">
@@ -994,7 +1003,13 @@ function compFormat(c) {
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="fm-add-host">+ Add a host city</button>
       ${venues.length > 1 ? `<label class="field inline">Knockout and medal matches in <select id="fm-final">${venues.map((v, i) => `<option value="${i}" ${i === (c.finalVenue || 0) ? 'selected' : ''}>${esc(v.city)}, ${esc(N(v.code).name)}</option>`).join('')}</select></label>` : ''}</div>
       <p class="small muted">For a second city in the same country, add a row with the same nation and the other city; for co-hosts, pick another nation. Pools are shared out over the host cities in turn, and each co-host nation is drawn into its own group.${c.type === 'worldcup' || c.type === 'olympics' ? ' Co-hosts qualify automatically.' : ''}</p>`;
-  return `<section class="card" id="fm"><h2>Hosts &amp; venues</h2>${hostsCard}</section>
+  // Pool cities: which host city each first-round pool is played in.
+  const nPools = c.format.stages ? (c.format.stages[0]?.type === 'pools' ? c.format.stages[0].pools || 1 : 0) : c.format.groups || 0;
+  const poolCard = !isVNL && venues.length > 1 && nPools > 1 && !c.format.groupHosts
+    ? `<h3 style="margin-top:16px">Pool cities</h3><div class="pool-venues">${Array.from({ length: nPools }, (_, k) => { const cur = c.poolVenues?.[`0:${k}`]; return `<label class="field">Pool ${'ABCDEFGHIJKLMNOP'[k]}<select data-pv="0:${k}"><option value="">In turn (${esc(venues[k % venues.length].city)})</option>${venues.map((v, i) => `<option value="${i}" ${cur != null && +cur === i ? 'selected' : ''}>${esc(v.city)}</option>`).join('')}</select></label>`; }).join('')}</div>
+      <p class="small muted">Each host nation plays in a pool in its own city. To pick from new cities, add them above and save first.</p>`
+    : '';
+  return `<section class="card" id="fm"><h2>Hosts &amp; venues</h2>${hostsCard}${poolCard}</section>
   <section class="card"><h2>Teams &amp; format</h2>
     <p class="muted">Any numbers work: groups of different sizes, any number of teams through, and knockouts of any size, with byes for the top seeds when it isn't 2, 4, 8, 16 or 32. Saving remakes the draw.</p>
     <div class="form-grid">

@@ -294,4 +294,19 @@ for (const gender of ['men', 'women']) {
   const qs = M.competitions.filter(c => c.type === 'confedqual' && c.year === 2001);
   ok(qs.length === 3 && qs.every(q => q.start >= 20 && q.start <= 50), 'and played in January-February 2001');
 }
+{
+  // Planned from the preview a season early: co-hosts, pool cities; each host plays in its own city.
+  const L = createLeague(17, 'men');
+  simulate(L, 'year'); advanceYear(L); simulate(L, 'year');
+  L.plans = { '2002-WC': { hosts: [{ code: 'POL', city: 'Katowice' }, { code: 'POL', city: 'Gliwice' }, { code: 'SLO', city: 'Ljubljana' }], finalVenue: 0,
+    poolVenues: { '0:0': '0', '0:1': '1', '0:2': '2', '0:3': '2', '0:4': '0', '0:5': '1', '0:6': '0', '0:7': '1' } } };
+  advanceYear(L);
+  const wc = L.competitions.find(c => c.id === '2002-WC');
+  ok(wc.host === 'POL' && wc.coHosts.length === 2 && wc.entrants.includes('SLO') && !L.plans['2002-WC'], 'planned hosts applied when the season begins');
+  simulate(L, 'year');
+  const cityOf = gi => wc.matches.find(m => m.group === gi && !m.ko).venue.city;
+  ok(['Katowice', 'Gliwice', 'Ljubljana', 'Ljubljana', 'Katowice', 'Gliwice', 'Katowice', 'Gliwice'].every((c, k) => cityOf(k) === c), 'each pool in its chosen city');
+  const gSlo = wc.groups.findIndex(g => (g.stage ?? 0) === 0 && g.teams.includes('SLO'));
+  ok(cityOf(gSlo) === 'Ljubljana', 'Slovenia plays at home in Ljubljana');
+}
 console.log(`ok — ${checks} checks`);

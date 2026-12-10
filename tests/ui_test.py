@@ -58,6 +58,13 @@ with sync_playwright() as p:
     assert "2001-CF-EU" in pv and "2001-NL" in pv, pv
     for cid in pv:
         go(pg, "c-" + cid); assert "Preview of next season" in pg.inner_text("#app"), cid
+    # Plan next season's hosts from the preview
+    go(pg, "c-2001-CF-AS"); pg.click(".tabs >> text=Format"); pg.wait_for_selector("#fm-hosts")
+    rws = pg.locator("#fm-hosts [data-row]")
+    rws.nth(0).locator("select").select_option("JPN"); rws.nth(0).locator("input").fill("Tokyo")
+    pg.click("[data-act=fm-add-host]"); rws.nth(1).locator("select").select_option("JPN"); rws.nth(1).locator("input").fill("Osaka")
+    pg.click("[data-act=save-format]"); pg.wait_for_selector(".toast >> text=Saved for 2001")
+    go(pg, "c-2001-CF-AS"); assert "Osaka" in pg.inner_text(".feature")
     go(pg, "competitions"); pg.select_option("[data-act-change=view-year]", "2000"); pg.wait_for_timeout(200)
 
     # Enter set scores (side-out era) for the first match

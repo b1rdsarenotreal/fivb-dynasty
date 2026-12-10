@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209203620';
-import { applyForm, revertForm } from './form.js?v=20261209203620';
-import { vnlPoolHosts, continental } from './editions.js?v=20261209203620';
-import { shuffle } from './rng.js?v=20261209203620';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261209205041';
+import { applyForm, revertForm } from './form.js?v=20261209205041';
+import { vnlPoolHosts, continental } from './editions.js?v=20261209205041';
+import { shuffle } from './rng.js?v=20261209205041';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -139,13 +139,22 @@ export function makeDraw(league, comp) {
   seeded.forEach(c => (counts[confOf(c)] = (counts[confOf(c)] || 0) + 1));
   const multiConfed = Object.keys(counts).length > 1;
   const limit = cf => Math.ceil(counts[cf] / G);
+  // Each host plays in a pool in its own city (if you've assigned pool cities), else pools A, B…
+  const hostTarget = {};
+  const takenG = new Set();
+  for (const code of hostList) {
+    let g = -1;
+    if (comp.poolVenues) for (let k = 0; k < G; k++) if (!takenG.has(k) && poolVenue(league, comp, 0, k)?.code === code) { g = k; break; }
+    if (g < 0) for (let k = hostList.indexOf(code); k < G; k++) if (!takenG.has(k)) { g = k; break; }
+    if (g >= 0) { hostTarget[code] = g; takenG.add(g); }
+  }
   const attempt = useLimit => {
     const groups = Array.from({ length: G }, () => []);
     const order = [];
     const place = (potIdx, items) => {
       if (!items.length) return true;
       const [code, ...rest] = items;
-      const hi = potIdx === 0 ? hostList.indexOf(code) : -1;
+      const hi = potIdx === 0 ? hostTarget[code] ?? -1 : -1;
       const options = hi >= 0 && hi < G ? [hi] : shuffle(league, [...Array(G).keys()]);
       for (const g of options) {
         if (groups[g].length > potIdx) continue; // already has a nation from this pot
@@ -280,7 +289,7 @@ function finishDraw(league, comp) {
       comp.groupHosts = comp.groups.map(gr => gr.teams.slice().sort(byPoints(league))[0]);
     } else comp.groupHosts = null;
     const multi = eventVenues(league, comp);
-    const groupVenue = gi => (comp.groupHosts ? { code: comp.groupHosts[gi], city: league.nations[comp.groupHosts[gi]].city } : multi.length > 1 ? multi[gi % multi.length] : null);
+    const groupVenue = gi => (comp.groupHosts ? { code: comp.groupHosts[gi], city: league.nations[comp.groupHosts[gi]].city } : poolVenue(league, comp, 0, gi) || (multi.length > 1 ? multi[gi % multi.length] : null));
     for (let r = 0; r < maxRounds; r++) {
       perGroup.forEach((rounds, gi) => {
         (rounds[r] || []).forEach(([away, home]) =>
@@ -1144,6 +1153,12 @@ export function eventVenues(league, comp) {
   for (const h of comp.coHosts || []) if (h?.code && league.nations[h.code]) out.push({ code: h.code, city: h.city || league.nations[h.code].city });
   return out;
 }
+/** The city you assigned to a pool (stage, pool number), if any. */
+export function poolVenue(league, comp, stage, k) {
+  const i = comp.poolVenues?.[`${stage}:${k}`];
+  if (i == null || i === '') return null;
+  return eventVenues(league, comp)[+i] || null;
+}
 /** Where the knockout and medal matches are played. */
 function finalVenue(league, comp) {
   const v = eventVenues(league, comp);
@@ -1155,9 +1170,10 @@ export function isStaged(comp) {
   return !!comp.format?.stages?.length;
 }
 
-function stageVenue(league, comp, spec, teams, k = 0) {
+function stageVenue(league, comp, spec, teams, k = 0, stage = 0) {
   const v = spec.venue || 'host';
   const venues = eventVenues(league, comp);
+  if (v === 'host' && poolVenue(league, comp, stage, k)) return poolVenue(league, comp, stage, k);
   if (v === 'host' && venues.length > 1) return venues[k % venues.length];
   if (v === 'finals' && (comp.finalsCity || comp.finalsHost)) return { code: comp.finalsHost || comp.finalsVenueCode || comp.host, city: comp.finalsCity || league.nations[comp.finalsHost]?.city };
   if (v === 'poolhost') {
@@ -1193,7 +1209,7 @@ function poolFixtures(league, comp, spec, groupIdx, day) {
     }
     return last;
   }
-  const venues = groupIdx.map((gi, k) => stageVenue(league, comp, spec, comp.groups[gi].teams, k));
+  const venues = groupIdx.map((gi, k) => stageVenue(league, comp, spec, comp.groups[gi].teams, k, comp.groups[gi].stage ?? 0));
   if (spec.venue === 'poolhost') comp.groupHosts = (comp.groupHosts || []).concat(venues.map(v => v.code));
   const rounds = Math.max(...perGroup.map(r => r.length));
   let d = day;

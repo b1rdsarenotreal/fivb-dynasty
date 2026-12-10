@@ -666,3 +666,6 @@ tr.po td.pos { box-shadow: inset 4px 0 0 var(--po); }
 /* Set scores under the result in match rows */
 .mr-res { justify-self: center; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .mr-sets { display: flex; flex-wrap: wrap; justify-content: center; gap: 1px 6px; max-width: 124px; font-size: 11.5px; line-height: 1.25; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.pool-venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
+.pool-venues .field select { width: 100%; }

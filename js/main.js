@@ -1,16 +1,16 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, qualWindowPassed, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209203620';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209203620';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209203620';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209203620';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209203620';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209203620';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209203620';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209203620';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209203620';
-import * as P from './pages.js?v=20261209203620';
+} from './engine/league.js?v=20261209205041';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209205041';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209205041';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209205041';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209205041';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209205041';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209205041';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209205041';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209205041';
+import * as P from './pages.js?v=20261209205041';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -445,6 +445,21 @@ const actions = {
   },
   'save-format'(el) {
     const c = findCompetition(L, el.dataset.comp);
+    if (!c) {
+      // Next season's event (preview): keep the changes and apply them when the season begins.
+      const pc = P.previewComp(el.dataset.comp);
+      if (!pc) return;
+      try {
+        const f = readFormatForm(pc);
+        // Try it on a copy first, so a format that can't work is refused now.
+        const trial = JSON.parse(JSON.stringify(P.previewLeagueData()));
+        editEvent(trial, trial.competitions.find(x => x.id === pc.id), f);
+        (L.plans ||= {})[pc.id] = f;
+        toast(`Saved for ${pc.year}: applied when the ${pc.year} season begins.`);
+        commit();
+      } catch (e) { toast(e.message, 'error'); }
+      return;
+    }
     try {
       const f = readFormatForm(c);
       editEvent(L, c, f);
@@ -539,7 +554,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209203620');
+        S.world = await import('./world.js?v=20261209205041');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -785,6 +800,7 @@ function readFormatForm(c) {
   const dt = v('fm-start')?.value;
   return {
     spec, hosts, size: v('fm-size') ? n('fm-size') : null, finalVenue: v('fm-final') ? n('fm-final') : null,
+    poolVenues: document.querySelector('[data-pv]') ? Object.fromEntries([...document.querySelectorAll('[data-pv]')].map(s => [s.dataset.pv, s.value])) : null,
     start: dt ? Math.round((Date.parse(dt) - Date.UTC(c.year, 0, 0)) / 86400000) : null, saveDefault: v('fm-default')?.checked,
   };
 }
@@ -795,7 +811,7 @@ function formatPreview() {
   const kind = document.getElementById('fm-kind').value;
   document.querySelectorAll('.fm-part').forEach(p => (p.hidden = !p.dataset.kind.split(' ').includes(kind)));
   const id = location.hash.slice(3);
-  const c = findCompetition(L, decodeURIComponent(id));
+  const c = findCompetition(L, decodeURIComponent(id)) || P.previewComp(decodeURIComponent(id));
   if (!c) return;
   try {
     const f = readFormatForm(c);

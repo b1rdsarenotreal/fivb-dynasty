@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209192143';
-import { rankingTable } from './engine/rankings.js?v=20261209192143';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209192143';
-import { winProbability } from './engine/sim.js?v=20261209192143';
-import { formatTime } from './engine/time.js?v=20261209192143';
-import { FLAGS } from './flags.js?v=20261209192143';
-import { WORLD_FLAGS } from './world.js?v=20261209192143';
-import { setScores } from './engine/sim.js?v=20261209192143';
+import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209192847';
+import { rankingTable } from './engine/rankings.js?v=20261209192847';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209192847';
+import { winProbability } from './engine/sim.js?v=20261209192847';
+import { formatTime } from './engine/time.js?v=20261209192847';
+import { FLAGS } from './flags.js?v=20261209192847';
+import { WORLD_FLAGS } from './world.js?v=20261209192847';
+import { setScores } from './engine/sim.js?v=20261209192847';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -19,7 +19,7 @@ export const EVENT_COLORS = {
 };
 export const EVENT_LABEL = {
   olympics: 'Olympics', worldcup: 'World Champs', nationsleague: 'VNL', challenger: 'Challenger Cup', confed: 'Continental', friendly: 'Friendly',
-  lcq: 'Olympic Qual.', confedqual: 'Continental Qual.', ccqual: 'CC Qualifier', confedcup: 'Confed Cup', vwc: 'World Cup', gcc: 'Grand Champions',
+  lcq: 'Olympic Qual.', confedqual: 'Continental Qual.', ccqual: 'CC Qualifier', confedcup: 'Continental NL', vwc: 'World Cup', gcc: 'Grand Champions',
   wcq: 'WCh Qual.', coqt: 'Olympic Qual.', nlgroup: 'Lower Group',
 };
 /** The yearly league is the World League / Grand Prix before 2018. */
@@ -121,7 +121,7 @@ export function compLabel(comp) {
   if (comp.type === 'confed') return comp.short;
   if (comp.type === 'confedqual') return `${cfShort(comp)} Championship qualifying`;
   if (comp.type === 'ccqual') return `Challenger Cup qualifying · ${cfShort(comp)}`;
-  if (comp.type === 'confedcup') return `${cfShort(comp)} Confederation Cup · Division ${'ABCDEFGHIJ'[comp.division] || comp.division + 1}`;
+  if (comp.type === 'confedcup') return `${cfShort(comp)} Nations League · League ${'ABCDEFGHIJ'[comp.division] || comp.division + 1}`;
   if (comp.type === 'lcq') return 'Olympic Qualification Tournament';
   if (comp.type === 'wcq') return `World Championship qualifying · ${cfShort(comp)}`;
   if (comp.type === 'coqt') return `Continental Olympic qualifying · ${cfShort(comp)}`;

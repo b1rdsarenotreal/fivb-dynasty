@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209192143';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209192143';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209192143';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts } from './tournament.js?v=20261209192143';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209192143';
-import { confedStages } from './editions.js?v=20261209192143';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209192143';
-import { simulateGame } from './sim.js?v=20261209192143';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209192143';
-import { WORLD } from '../world.js?v=20261209192143';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209192143';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209192847';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209192847';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209192847';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts } from './tournament.js?v=20261209192847';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209192847';
+import { confedStages, genericStages } from './editions.js?v=20261209192847';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209192847';
+import { simulateGame } from './sim.js?v=20261209192847';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209192847';
+import { WORLD } from '../world.js?v=20261209192847';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209192847';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -386,8 +386,8 @@ function buildAnnual(league, al, y, table) {
   const divs = annualMembers(league, al, table);
   league.nlDivs = divs;
   league.nationsLeagueCore = divs[1].slice();
-  if (al.rule === 'challenger' && (!league.vnlCore || !league.vnlCore.length)) league.vnlCore = divs[1].slice().sort((a, b) => league.nations[b].points - league.nations[a].points).slice(0, al.core || 12);
-  if (al.rule !== 'challenger') league.vnlCore = al.rule === 'ranking' ? [] : league.vnlCore || [];
+  if (al.rule === 'challenger' && al.core && (!league.vnlCore || !league.vnlCore.length)) league.vnlCore = divs[1].slice().sort((a, b) => league.nations[b].points - league.nations[a].points).slice(0, al.core);
+  if (al.rule !== 'challenger' || !al.core) league.vnlCore = [];
   const comps = [];
   for (const d of al.divisions) {
     const members = divs[d.div];
@@ -408,6 +408,34 @@ function buildAnnual(league, al, y, table) {
     comps.push(c);
   }
   return comps;
+}
+
+/** This season's Challenger Cup (its field is set once the continental League As finish). */
+function buildChallenger(league, y) {
+  const s = league.settings;
+  const cc = s.challengerCup !== false ? challengerCup(league.gender || 'men', y) : null;
+  if (!cc) return null;
+  const hostOk = cc.host && ACTIVE(league, cc.host) && !(league.nlDivs?.[1] || []).includes(cc.host);
+  const size = Math.max(2, s.challengerSize || cc.size);
+  const c = makeCompetition({
+    id: `${y}-CC`, type: 'challenger', name: `${y} FIVB Volleyball Challenger Cup`, short: 'Challenger Cup', year: y,
+    host: hostOk ? cc.host : null, city: hostOk ? cc.city : null, start: cc.start, entrants: [], direct: hostOk ? [cc.host] : [], lazy: 'cc',
+    format: templateFormat(league, 'challenger', size, size === 8 ? cc.format : stagedFormat(genericStages(size), size)),
+  });
+  c.fieldSize = size;
+  c.realCity = cc.city;
+  return c;
+}
+
+/** Older saves: switch on the continental Nations Leagues and the Challenger Cup, this
+ *  season too if their spring window hasn't opened yet (otherwise from next season). */
+function adoptPyramid(league) {
+  const y = league.year;
+  if (!league.competitions.some(c => c.year === y && c.type === 'nationsleague')) return;
+  const day = nextDay(league) ?? 0;
+  if (day >= eventWindow(league, 'confedcup')[0]) return;
+  if (!league.competitions.some(c => c.type === 'confedcup' && c.year === y)) league.competitions.push(...buildCups(league, y, league.nationsLeagueCore));
+  if (!findCompetition(league, `${y}-CC`)) { const c = buildChallenger(league, y); if (c) league.competitions.push(c); }
 }
 
 /** One qualifying tournament per confederation for the next World Championship (pool winners qualify). */
@@ -466,19 +494,11 @@ export function generateYear(league) {
   const al = annualLeague(g, y);
   if (al) comps.push(...buildAnnual(league, al, y, table));
 
-  // Challenger Cup (2018-2024): the winner joins the VNL.
-  const cc = y <= COPY_UNTIL ? challengerCup(g, y) : null;
-  if (cc) {
-    const hostOk = cc.host && ACTIVE(league, cc.host) && !(league.nlDivs?.[1] || []).includes(cc.host);
-    const c = makeCompetition({
-      id: `${y}-CC`, type: 'challenger', name: `${y} FIVB Volleyball Challenger Cup`, short: 'Challenger Cup', year: y,
-      host: hostOk ? cc.host : null, city: cc.city, start: cc.start, entrants: [], direct: [], lazy: 'cc',
-      format: cc.format.stages ? { ...stagedFormat(cc.format.stages, cc.size) } : cc.format,
-    });
-    c.fieldSize = cc.size;
-    c.realCity = cc.city;
-    comps.push(c);
-  }
+  // Continental Nations Leagues (League A, B, C…) for every nation outside the VNL; the top
+  // of each League A go to the Challenger Cup, whose winner joins next year's VNL.
+  if (s.cups) comps.push(...buildCups(league, y, league.nationsLeagueCore));
+  const ccComp = al ? buildChallenger(league, y) : null;
+  if (ccComp) comps.push(ccComp);
 
   // Continental championships.
   if (isConfedYear(y)) {
@@ -984,12 +1004,18 @@ export function resolveEntrants(league, comp) {
   const y = comp.year;
   const active = c => league.nations[c] && !league.nations[c].suspended && !league.nations[c].defunct;
   if (comp.lazy === 'cc') {
-    // Host, then the best team from each confederation outside the VNL, then the ranking.
+    // Host, then the top of each continental League A (the best-ranked first if there are
+    // too many), then the world ranking; without the leagues, the best of each confederation.
     const vnl = new Set(league.nlDivs?.[1] || league.nationsLeagueCore || []);
     const size = comp.fieldSize || league.settings.challengerSize;
+    const pts = c => league.nations[c].points;
     const ent = comp.host && !vnl.has(comp.host) && active(comp.host) ? [comp.host] : [];
     const out = rankingTable(league).map(n => n.code).filter(c => !vnl.has(c));
-    for (const cf of league.confeds) { const c = out.find(x => league.nations[x].confed === cf.id && !ent.includes(x)); if (c && ent.length < size) ent.push(c); }
+    const cups = league.competitions.filter(c => c.type === 'confedcup' && c.year === y && c.division === 0 && c.status === 'done');
+    if (cups.length) {
+      const q = cups.flatMap(c => c.qualified || []).filter(c => active(c) && !vnl.has(c) && !ent.includes(c)).sort((a, b) => pts(b) - pts(a));
+      for (const c of q) if (ent.length < size) ent.push(c);
+    } else for (const cf of league.confeds) { const c = out.find(x => league.nations[x].confed === cf.id && !ent.includes(x)); if (c && ent.length < size) ent.push(c); }
     for (const c of out) { if (ent.length >= size) break; if (!ent.includes(c)) ent.push(c); }
     comp.entrants = ent.slice(0, size);
     if (!comp.host) {
@@ -1086,6 +1112,13 @@ export function migrateLeague(league) {
   fill(league.settings, defaults);
   league.gender ||= 'men';
   if (league.nations) { refreshAllPoints(league); syncRankHistory(league); } // older saves move to the FIVB World Ranking
+  if (!league.settings.pyramid && league.nations) {
+    league.settings.pyramid = 1;
+    league.settings.cups = true;
+    league.settings.challengerCup = true;
+    league.vnlCore = [];
+    adoptPyramid(league);
+  }
   return league;
 }
 export function isManagedMatch(league, m) {
@@ -1337,7 +1370,7 @@ function cupTransition(league, y, core, before) {
     cup.moves = moves;
     const names = (k) => Object.entries(moves).filter(([, v]) => v === k).map(([c]) => league.nations[c].name);
     if (names('up').length || names('down').length) {
-      league.log.unshift({ year: y, day: 366, kind: 'move', text: `${cf.short} Confederation Cup: ${names('up').length ? `promoted ${names('up').join(', ')}` : ''}${names('up').length && names('down').length ? '; ' : ''}${names('down').length ? `relegated ${names('down').join(', ')}` : ''}` });
+      league.log.unshift({ year: y, day: 366, kind: 'move', text: `${cf.short} Nations League: ${names('up').length ? `promoted ${names('up').join(', ')}` : ''}${names('up').length && names('down').length ? '; ' : ''}${names('down').length ? `relegated ${names('down').join(', ')}` : ''}` });
     }
   }
 }
@@ -1362,8 +1395,8 @@ function buildCups(league, y, core, only = null) {
       const big = d.length >= CUP_GROUPS_FROM;
       const places = i === 0 ? Math.min(R.cc, d.length) : Math.min(R.up, d.length);
       const c = makeCompetition({
-        id: `${y}-CUP-${cf.id}-${divLetter(i)}`, type: 'confedcup', name: `${y} ${cf.short} Confederation Cup · Division ${divLetter(i)}`,
-        short: `${cf.short} Cup ${divLetter(i)}`, year: y, confed: cf.id, host, city: league.nations[host].city, start: starts[cf.id],
+        id: `${y}-CUP-${cf.id}-${divLetter(i)}`, type: 'confedcup', name: `${y} ${cf.short} Nations League · League ${divLetter(i)}`,
+        short: `${cf.short} NL ${divLetter(i)}`, year: y, confed: cf.id, host, city: league.nations[host].city, start: starts[cf.id],
         entrants: d, format: big ? { groups: 2, koSize: places > 2 ? 8 : 4, thirdPlace: false } : { groups: 1, koSize: 0, thirdPlace: false },
         places, qualifiesFor: i === 0 && R.cc ? `${y}-CC` : null,
       });
@@ -1411,7 +1444,9 @@ export function adoptCups(league) {
 export function advanceYear(league) {
   if (!yearComplete(league)) throw new Error('Finish all competitions first.');
   const y = league.year;
+  const before = (league.nlDivs?.[1] || league.nationsLeagueCore || []).slice();
   moveAnnualDivisions(league, y);
+  if (league.settings.cups) cupTransition(league, y, league.nlDivs?.[1] || [], before);
   // Unplayed friendlies are dropped.
   const fr = findCompetition(league, `${y}-FR`);
   if (fr) fr.matches = fr.matches.filter(m => m.result);
@@ -1441,7 +1476,16 @@ function moveAnnualDivisions(league, y) {
   const allIn = new Set(Object.values(divs).flat());
   const outsider = (not = []) => rankingTable(league).map(n => n.code).find(c => !allIn.has(c) && !not.includes(c));
   const nl = comp(1);
-  if (al.rule === 'challenger') {
+  if (al.rule === 'challenger' && !findCompetition(league, `${y}-CC`)) {
+    // No Challenger Cup this season: the best-ranked outsider goes up instead.
+    if (nl?.status === 'done') {
+      const down = nl.placements[nl.placements.length - 1];
+      divs[1] = divs[1].filter(c => c !== down);
+      const up = outsider([down]);
+      if (up) divs[1].push(up);
+      log(`${N(down)} relegated from the VNL${up ? `; ${N(up)} promoted on the world ranking` : ''}`);
+    }
+  } else if (al.rule === 'challenger') {
     const cc = findCompetition(league, `${y}-CC`);
     if (nl?.status === 'done' && !al.noRelegation) {
       const core = new Set(league.vnlCore || []);

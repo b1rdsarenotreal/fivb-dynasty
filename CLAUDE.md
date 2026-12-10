@@ -12,6 +12,7 @@
 - Flags: `js/flags.js` and `js/world.js` (WebP data URLs, flag-icons MIT). Dissolved teams (URS, YUG, TCH, GDR, EUN, SCG) use colour badges.
 - Two saves: `men` and `women` slots in IndexedDB `vb-dynasty`; `league.gender` picks the slot.
 - Dynasties start in 2000 on today's FIVB structure (`js/engine/editions.js`): VNL 18, 32-team World Championship in odd years, Olympics with Paris 2024 qualifying, continental championships in even years. Real hosts only where they fit.
+- VNL pyramid: last-placed VNL team relegated, Challenger Cup (8, knockout) winner promoted; everyone else plays its continental Nations League (`type: 'confedcup'`, League A, B, C… with promotion/relegation; top of each League A → Challenger Cup).
 - VNL pool hosts: real ones in `VNL_POOLS` (`js/engine/editions.js`), the usual hosts in `VNL_REGULARS` for other years. World Ranking: FIVB 2020 formula by default (`settings.rankingModel`), classic Elo kept alongside.
 - History: `js/engine/nations.js` (rating curves, dissolutions, suspensions), `js/engine/era.js` (calendar by season).
 - Keep the page clearly unofficial (no FIVB logo or branding; keep the fan-sim note in the footer).

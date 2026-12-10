@@ -178,7 +178,7 @@ export function annualLeague(gender, y) {
   return {
     name: 'FIVB Volleyball Nations League', short: 'VNL', label: 'VNL', size: 18, start: 152,
     divisions: [{ div: 1, size: 18, stages: [...firstRound('wk3x9'), ...FINALS.ko8()], finalsHost: host, finalsCity: city }],
-    rule: 'ranking',
+    rule: 'challenger', // last place down; the Challenger Cup winner up (no protected core teams)
   };
 }
 
@@ -188,12 +188,11 @@ const CC = {
   women: { 2018: ['PER', 'Lima', 6], 2019: ['PER', 'Lima', 6], 2022: ['CRO', 'Zadar', 8], 2023: ['FRA', 'Laval', 8], 2024: ['PHI', 'Manila', 8] },
 };
 export function challengerCup(gender, y) {
-  return null; // not part of today's structure (the VNL promotes on the world ranking)
+  // Today's Challenger Cup every season: 8 teams, straight knockout; the winner joins next
+  // year's VNL. The real host where there was one; otherwise chosen once the field is set.
+  if (y < 2000) return null;
   const r = CC[gender][y];
-  if (!r) return null;
-  const [host, city, size] = r;
-  const format = size === 6 ? { groups: 2, koSize: 4, thirdPlace: true, stages: [pools(2, { name: 'Pool' }), ko([{ top: 2 }])] } : { groups: 0, koSize: 8, thirdPlace: false };
-  return { host, city, size, format, start: y <= 2019 ? 178 : 210 };
+  return { host: r ? r[0] : null, city: r ? r[1] : null, size: 8, format: { groups: 0, koSize: 8, thirdPlace: false }, start: 178 };
 }
 
 // ---------- World Championship ----------

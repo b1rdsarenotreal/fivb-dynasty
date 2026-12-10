@@ -43,7 +43,13 @@ for (const gender of ['men', 'women']) {
     ok(has('olympics') === isOlympicYear(y), `${gender} ${y}: Olympics only in its years`);
     ok(has('confed') === isConfedYear(y), `${gender} ${y}: continental championships only in their years`);
     ok(has('nationsleague'), `${gender} ${y}: VNL every year`);
-    ok(!has('vwc') && !has('gcc') && !has('challenger') && !has('wcq') && !has('coqt'), `${gender} ${y}: no events outside today's structure`);
+    ok(!has('vwc') && !has('gcc') && !has('wcq') && !has('coqt'), `${gender} ${y}: no events outside today's structure`);
+    const ccy = comps.find(c => c.type === 'challenger');
+    ok(ccy && ccy.entrants.length === 8 && ccy.status === 'done', `${gender} ${y}: 8-team Challenger Cup`);
+    ok(ccy.entrants.every(c => !comps.find(x => x.type === 'nationsleague').entrants.includes(c)), `${gender} ${y}: Challenger Cup teams are outside the VNL`);
+    const cups = comps.filter(c => c.type === 'confedcup');
+    ok(L.confeds.every(cf => cups.some(c => c.confed === cf.id && c.division === 0)), `${gender} ${y}: a League A in every confederation`);
+    ok(/Nations League · League A/.test(cups[0].name), `${gender} ${y}: continental Nations League names`);
     const nl = comps.find(c => c.type === 'nationsleague');
     ok(nl.entrants.length === 18 && nl.matches.filter(m => !m.ko).length === 18 * 12 / 2, `${gender} ${y}: VNL 18 teams, 12 matches each (${nl.matches.filter(m => !m.ko).length})`);
     ok(nl.koRounds[0].length === 4, `${gender} ${y}: VNL Final Eight`);
@@ -79,7 +85,10 @@ for (const gender of ['men', 'women']) {
     const og = comps.find(c => c.type === 'olympics');
     if (og) ok(og.entrants.length === 12 && og.groups.length === 3, `${gender} ${y}: 12 Olympic teams in 3 pools`);
     if (y === 2022 || y === 2025) ok(!comps.some(c => c.entrants.includes('RUS')), `${y}: Russia suspended`);
+    const ccWin = ccy.placements[0], nlLast = nl.placements[nl.placements.length - 1];
     advanceYear(L);
+    const vnlNext = L.nlDivs[1];
+    ok(vnlNext.length === 18 && (L.nations[ccWin].defunct || L.nations[ccWin].suspended || vnlNext.includes(ccWin)) && !vnlNext.includes(nlLast), `${gender} ${y}: Challenger Cup winner up, last in the VNL down`);
   }
   ok(L.nations.SCG && L.nations.SRB && L.nations.MNE, 'Serbia and Montenegro, then Serbia and Montenegro apart');
   ok(L.nations.YUG.defunct === 2002 && L.nations.SCG.defunct === 2006, 'dissolution years');

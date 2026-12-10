@@ -1,8 +1,11 @@
-// Every real FIVB edition from 1990 to 2025, men's and women's: host, number of teams
-// and format, round by round. After 2025 the last real format carries on and hosts are
-// chosen in the game. Team names come from your own qualifying, by the real rules.
+// The FIVB calendar of today, played from 2000: the VNL every year (18 teams, Final Eight),
+// a 32-team World Championship every odd year, the Olympics every four years (Paris 2024
+// qualifying), and continental championships every even year. Real hosts are used where
+// they fit (Olympic hosts, the year's World League / Grand Prix / VNL finals host, the 2025
+// World Championships and the 2026 continental championships); the rest are chosen in the game.
 //
-// Formats are lists of stages for tournament.js (see "Multi-stage formats" there).
+// Formats are lists of stages for tournament.js (see "Multi-stage formats" there). The tables
+// of older real editions below are kept for their hosts.
 
 export const COPY_UNTIL = 2025;
 
@@ -66,7 +69,7 @@ function firstRound(kind, size) {
   if (kind === 'wk5') return [{ type: 'weeks', weeks: 5, pool: 4, perWeek: 3, name: 'Preliminary Round' }];
   if (kind === 'bubble') return [pools(1, { name: 'Preliminary Round' })];
   if (kind === 'wk3x8') return [{ type: 'weeks', weeks: 3, pool: 8, perWeek: 4, every: 14, name: 'Preliminary Round' }];
-  if (kind === 'wk3x9') return [{ type: 'weeks', weeks: 3, pool: 9, perWeek: 4, every: 14, name: 'Preliminary Round' }];
+  if (kind === 'wk3x9') return [{ type: 'weeks', weeks: 3, pool: 6, perWeek: 4, every: 14, name: 'Preliminary Round' }]; // 18 teams: three pools of six a week
   return [];
 }
 
@@ -75,28 +78,15 @@ function firstRound(kind, size) {
  * how teams get in and out. Null when it wasn't held.
  */
 export function annualLeague(gender, y) {
-  if (y === 2020) return null; // cancelled (COVID-19)
-  if (y >= 2018) {
-    const [host, city] = VNL_HOSTS[gender][Math.min(y, COPY_UNTIL)] || [null, null];
-    const real = y <= COPY_UNTIL;
-    const size = y >= 2025 ? 18 : 16;
-    const first = y <= 2019 ? 'wk5' : y === 2021 ? 'bubble' : y >= 2025 ? 'wk3x9' : 'wk3x8';
-    const fin = y <= 2019 ? 'p3' : y === 2021 ? 'sf4' : 'ko8';
-    return {
-      name: 'FIVB Volleyball Nations League', short: 'VNL', label: 'VNL', size, start: y === 2021 ? 145 : y <= 2019 ? 145 : 152,
-      divisions: [{ div: 1, size, stages: [...firstRound(first), ...FINALS[fin]()], finalsHost: real ? host : null, finalsCity: real ? city : null, bubble: y === 2021 ? ['ITA', 'Rimini'] : null }],
-      rule: y >= 2025 ? 'ranking' : 'challenger', noRelegation: y === 2024, core: 12,
-    };
-  }
-  const table = gender === 'men' ? WL : GP;
-  const row = table[y];
-  if (!row) return null;
-  const [size, first, fin, host, city] = row;
-  const name = gender === 'men' ? 'FIVB World League' : 'FIVB World Grand Prix';
-  const short = gender === 'men' ? 'World League' : 'Grand Prix';
-  const divisions = [{ div: 1, size, stages: [...firstRound(first, size), ...FINALS[fin]()], finalsHost: host, finalsCity: city }];
-  (LOWER[gender][y] || []).forEach((n, i) => divisions.push({ div: i + 2, size: n, stages: [...firstRound('wk3', n), ...FINALS.ko4()], finalsHost: null, finalsCity: null }));
-  return { name, short, label: short, size: divisions.reduce((a, d) => a + d.size, 0), start: gender === 'men' ? 130 : 150, divisions, rule: 'invitation' };
+  if (y < 2000) return null;
+  // Finals host: the real VNL finals host, or that year's World League / Grand Prix finals host.
+  const real = VNL_HOSTS[gender][y] || (gender === 'men' ? WL : GP)[y];
+  const [host, city] = real ? (real.length === 2 ? real : [real[3], real[4]]) : [null, null];
+  return {
+    name: 'FIVB Volleyball Nations League', short: 'VNL', label: 'VNL', size: 18, start: 152,
+    divisions: [{ div: 1, size: 18, stages: [...firstRound('wk3x9'), ...FINALS.ko8()], finalsHost: host, finalsCity: city }],
+    rule: 'ranking',
+  };
 }
 
 /** Challenger Cup: [host, city, teams]. */
@@ -105,6 +95,7 @@ const CC = {
   women: { 2018: ['PER', 'Lima', 6], 2019: ['PER', 'Lima', 6], 2022: ['CRO', 'Zadar', 8], 2023: ['FRA', 'Laval', 8], 2024: ['PHI', 'Manila', 8] },
 };
 export function challengerCup(gender, y) {
+  return null; // not part of today's structure (the VNL promotes on the world ranking)
   const r = CC[gender][y];
   if (!r) return null;
   const [host, city, size] = r;
@@ -143,12 +134,12 @@ const WCH_FORMATS = {
   w2022: () => [pools(4), pools(2, { name: 'Second round', from: [{ top: 4 }], layout: 'merge', carry: true, letterFrom: 4 }), ko([{ top: 4 }])],
   k32: () => [pools(8), ko([{ top: 2 }])],
 };
-export const isWorldChampYear = y => (y <= 2022 ? y >= 1990 && y % 4 === 2 : y >= 2025 && y % 2 === 1);
+export const isWorldChampYear = y => y >= 2001 && y % 2 === 1;
 
 /** A World Championship: host, field size, format and qualification route. */
 export function worldChamp(gender, y) {
   if (!isWorldChampYear(y)) return null;
-  const r = WCH[gender][y] || [null, null, 32, 'k32'];
+  const r = y >= 2025 && WCH[gender][y] ? WCH[gender][y] : [null, null, 32, 'k32'];
   const [host, city, size, fmt] = r;
   const stages = WCH_FORMATS[fmt]();
   // Qualification: continental qualifiers the year before (to 2022); from 2025 the
@@ -161,10 +152,10 @@ export function worldChamp(gender, y) {
 }
 
 // ---------- Olympics ----------
-export const isOlympicYear = y => y === 2021 || (y >= 1992 && y % 4 === 0 && y !== 2020);
+export const isOlympicYear = y => y >= 2000 && y % 4 === 0;
 const OG_HOSTS = {
   1992: ['ESP', 'Barcelona'], 1996: ['USA', 'Atlanta'], 2000: ['AUS', 'Sydney'], 2004: ['GRE', 'Athens'], 2008: ['CHN', 'Beijing'],
-  2012: ['GBR', 'London'], 2016: ['BRA', 'Rio de Janeiro'], 2021: ['JPN', 'Tokyo'], 2024: ['FRA', 'Paris'], 2028: ['USA', 'Los Angeles'], 2032: ['AUS', 'Brisbane'],
+  2012: ['GBR', 'London'], 2016: ['BRA', 'Rio de Janeiro'], 2020: ['JPN', 'Tokyo'], 2021: ['JPN', 'Tokyo'], 2024: ['FRA', 'Paris'], 2028: ['USA', 'Los Angeles'], 2032: ['AUS', 'Brisbane'],
 };
 /**
  * An Olympic tournament and how its 12 places were filled:
@@ -177,19 +168,10 @@ const OG_HOSTS = {
 export function olympics(y) {
   if (!isOlympicYear(y)) return null;
   const [host, city] = OG_HOSTS[y] || [null, null];
-  const twoPools = y <= 2021;
-  const stages = twoPools
-    ? [pools(2), ko([{ top: 4 }], { classification: y <= 1996 })]
-    : [pools(3), ko([{ top: 2 }, { best: { pos: 3, n: 2 } }])];
-  const name = y === 2021 ? 'Tokyo 2020' : null;
-  if (y === 1992) return { host, city, size: 12, stages, feeder: { from: 'vwc', year: 1991, places: 3 }, confed: { from: 'champ', year: 1991 }, wqt: { year: 1992, day: 124, places: 3, pools: 3 }, ranking: 0 };
-  if (y <= 2016) {
-    const fp = y === 2004 || y === 2016 ? 2 : 3;
-    return { host, city, size: 12, stages, feeder: { from: 'vwc', year: y - 1, places: fp }, confed: { from: 'coqt', year: y }, wqt: { year: y, day: 124, places: 12 - 1 - fp - 5, pools: 12 - 1 - fp - 5 }, ranking: 0 };
-  }
-  if (y === 2021) return { host, city, size: 12, stages, name, feeder: null, confed: { from: 'coqt', year: 2020 }, wqt: { year: 2019, day: 221, places: 6, pools: 6 }, ranking: 0 };
-  if (y === 2024) return { host, city, size: 12, stages, feeder: null, confed: null, wqt: { year: 2023, day: 273, places: 6, pools: 3, poolSize: 8 }, ranking: 5 };
-  return { host, city, size: 12, stages, feeder: { from: 'worldcup', year: y - 1, places: 5 }, confed: null, wqt: null, ranking: 6 };
+  // Paris 2024 format and qualifying: three pools of four and quarterfinals; host, six places
+  // from three qualification tournaments of eight the year before (top two each), five by ranking.
+  const stages = [pools(3), ko([{ top: 2 }, { best: { pos: 3, n: 2 } }])];
+  return { host, city, size: 12, stages, feeder: null, confed: null, wqt: { year: y - 1, day: 273, places: 6, pools: 3, poolSize: 8 }, ranking: 5 };
 }
 /** The Olympics a season's qualifying feeds (the next Games). */
 export function nextOlympics(y) {
@@ -198,13 +180,13 @@ export function nextOlympics(y) {
 }
 
 // ---------- World Cup and Grand Champions Cup (Japan) ----------
-export const isVolleyWorldCupYear = y => y >= 1991 && y <= 2019 && y % 4 === 3;
-export const isGrandChampionsYear = y => y >= 1993 && y <= 2017 && y % 4 === 1;
+export const isVolleyWorldCupYear = () => false; // not part of today's structure
+export const isGrandChampionsYear = () => false;
 export const worldCupStages = () => rr({ name: 'Round robin' });
 export const grandChampionsStages = () => rr({ name: 'Round robin' });
 
 // ---------- continental championships ----------
-export const isConfedYear = y => (y <= 2023 ? y % 2 === 1 : y >= 2026 && y % 2 === 0);
+export const isConfedYear = y => y >= 2000 && y % 2 === 0;
 // [year, host code, city, teams]
 const CONT = {
   men: {
@@ -259,19 +241,17 @@ export function genericStages(n) {
   return [pools(4), ko([{ top: 2 }], { classification: true })];
 }
 
-/** A continental championship: host, size and format (null when it wasn't held). */
+// Today's continental championships: field size, and the real hosts of 2026.
+const CONT_NOW = {
+  men: { EU: [24, [['BUL', 'Sofia']]], AS: [12, [['JPN', 'Fukuoka']]], AF: [13, [['TUN', 'Tunis']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['CAN', 'Moncton']]] },
+  women: { EU: [24, [['TUR', 'Istanbul']]], AS: [14, [['THA', 'Nakhon Ratchasima']]], AF: [12, [['KEN', 'Nairobi']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['DOM', 'Santo Domingo']]] },
+};
+/** A continental championship (every even year): host, size and format. */
 export function continental(gender, cf, y) {
   if (!isConfedYear(y)) return null;
-  if (y <= COPY_UNTIL) {
-    const row = (CONT[gender][cf] || []).find(r => r[0] === y);
-    if (!row) return null; // not held (e.g. the 2021 Asian women's championship, cancelled)
-    const [, host, city, size] = row;
-    return { host, city, size, stages: cf === 'EU' ? euroStages(size, y) : genericStages(size) };
-  }
-  // From 2026 the last real size carries on.
-  const last = (CONT[gender][cf] || []).slice(-1)[0];
-  const size = last ? last[3] : 8;
-  return { host: null, city: null, size, stages: cf === 'EU' ? euroStages(size, y) : genericStages(size) };
+  const [size, hosts] = CONT_NOW[gender][cf] || [8, []];
+  const [host, city] = y === 2026 && hosts[0] ? hosts[0] : [null, null];
+  return { host, city, size, stages: cf === 'EU' ? euroStages(size, 2026) : genericStages(size) };
 }
 /** European Championship qualifying: automatic places in the next championship. */
 export function euroDirect(size) {
@@ -291,7 +271,7 @@ export function genderWord(gender) {
 export function majorName(type, gender, y) {
   const g = genderWord(gender);
   if (type === 'worldcup') return `${y} FIVB Volleyball ${g} World Championship`;
-  if (type === 'olympics') return y === 2021 ? `Tokyo 2020 Olympic ${g} Volleyball Tournament` : `${y} Olympic ${g} Volleyball Tournament`;
+  if (type === 'olympics') return `${y} Olympic ${g} Volleyball Tournament`;
   if (type === 'vwc') return `${y} FIVB Volleyball ${g} World Cup`;
   if (type === 'gcc') return `${y} FIVB Volleyball ${g} World Grand Champions Cup`;
   return `${y}`;

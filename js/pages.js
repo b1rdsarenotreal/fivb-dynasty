@@ -2,19 +2,19 @@
 import {
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209154158';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209154158';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209154158';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209154158';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209154158';
+} from './engine/league.js?v=20261209161119';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES } from './engine/rankings.js?v=20261209161119';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209161119';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209161119';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209161119';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209154158';
+} from './engine/records.js?v=20261209161119';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209154158';
+} from './ui.js?v=20261209161119';
 
 let L, S;
 export function bindViews(league, state) {
@@ -258,9 +258,9 @@ export function competitions() {
     ${timeline(y, comps, nd)}
     <div class="ed-list">${comps.map(c => `<a class="ed" href="#c-${c.id}" style="--ec:${EVENT_COLORS[c.type]}">${trophy(c.type, 30)}<span class="ed-main"><b>${esc(c.name)}</b><small>${hostLine(c)} · ${eventDates(c)}</small></span>${c.status === 'done' ? `<span class="ed-champ">${team(c.placements[0], { link: false })}</span>` : statusBadge(c)}</a>`).join('')}</div>
   </section>
-  <div class="fam-grid">${FAMILIES.filter(f => !f.qual).map(f => familyCard(f)).join('')}</div>
+  <div class="fam-grid">${FAMILIES.filter(f => !f.qual && !f.hidden).map(f => familyCard(f)).join('')}</div>
   <h2 style="margin-top:26px">Qualifying competitions</h2>
-  <div class="fam-grid" style="margin-top:0">${FAMILIES.filter(f => f.qual && !f.every.startsWith('Not used')).map(f => familyCard(f)).join('')}</div>`;
+  <div class="fam-grid" style="margin-top:0">${FAMILIES.filter(f => f.qual && !f.hidden && !f.every.startsWith('Not used')).map(f => familyCard(f)).join('')}</div>`;
 }
 
 function familyCard(f) {
@@ -590,7 +590,7 @@ function compOverview(c) {
   const qkey = (c.type === 'worldcup' ? 'WC' : 'OG') + c.year;
   const notes = L.qualificationNotes?.[qkey] || {};
   const formatText = isStaged(c)
-    ? `The real format of this edition:<ul class="stage-list">${describeStages(c)}</ul>`
+    ? `The format, as the FIVB plays it today:<ul class="stage-list">${describeStages(c)}</ul>`
     : c.format.pools
     ? `${c.entrants.length} nations play each other once (${c.entrants.length - 1} matches each), spread over ${c.poolHosts.length} pool weeks in host cities around the world, with at least ${NL_TRAVEL_DAYS} days between weeks for travel, and counted in one table. Week 1 splits the field into two pools from ranking pots; in weeks 2 and 3 the halves of those pools cross over, so every pairing happens exactly once. The top ${c.format.koSize} go to the Finals in ${esc(N(c.finalsHost).city)}; the host ${esc(N(c.finalsHost).name)} qualifies automatically. The last-placed nation is relegated to the Challenger Cup.`
     : c.format.groups ? `${c.entrants.length} nations in ${c.format.groups} group${c.format.groups > 1 ? 's' : ''} of ${Math.round(c.entrants.length / c.format.groups)} play a round robin, then the top ${c.format.koSize} play a knockout${c.format.thirdPlace ? ' with gold and bronze medal games' : ''}.${c.format.classification ? ` Every place is played for: quarterfinal losers play a 5th–8th place bracket, and nations knocked out in the groups play a consolation bracket.` : ''}`
@@ -842,7 +842,7 @@ function groupsGrid(c, movable) {
 function compFormat(c) {
   const f = c.format;
   const n = c.entrants.length;
-  if (isStaged(c)) return `<section class="card"><h2>Format</h2><p>This edition copies its real format${c.year > 2025 ? ' (the last real one)' : ''}:</p><ul class="stage-list">${describeStages(c)}</ul><p class="small muted">Real formats can't be edited. ${c.year <= 2025 ? 'From 2026 you run the calendar.' : ''}</p></section>`;
+  if (isStaged(c)) return `<section class="card"><h2>Format</h2><p>Today's FIVB format:</p><ul class="stage-list">${describeStages(c)}</ul><p class="small muted">These formats follow the FIVB's current structure and can't be edited here.</p></section>`;
   if (!canEdit(c)) {
     return `<section class="card"><h2>Format</h2><p>The format is fixed now that results are in.</p><dl><dt>Groups</dt><dd>${f.pools ? 'Pool weeks' : f.groups || 'None (knockout only)'}</dd><dt>Knockout</dt><dd>${f.koSize ? `${f.koSize} nations` : 'None'}</dd><dt>Bronze game</dt><dd>${f.thirdPlace ? 'Yes' : 'No'}</dd><dt>Opens</dt><dd>${dayLabel(c.year, c.start)}</dd>${c.host ? `<dt>Host</dt><dd>${team(c.host)} · ${esc(c.city)}</dd>` : ''}</dl></section>`;
   }
@@ -991,7 +991,7 @@ export function ranking() {
           ${L.settings.confedWeighting !== false ? `<li><b>Confederation strength:</b> a match counts at the average of the two nations' confederation coefficients (${L.confeds.map(c => `${esc(c.short)} ${confedCoef(L, c.id).toFixed(2)}`).join(', ')}), and confederation-event bonuses at their own.</li>` : ''}
           <li>${L.settings.noLossInKnockouts ? 'Knockout losers at final tournaments keep their points.' : 'Knockout losers lose points as in any match.'}</li>
           <li><b>Placement bonuses</b> count in full this year and next, then at ${BONUS_WEIGHTS[2] * 100}% and ${BONUS_WEIGHTS[3] * 100}%.</li>
-          <li><b>Starting points:</b> in 1990 every team started from 1,000 plus a head start (or minus a deficit) from its real strength then. A successor (Russia after the Soviet Union, Serbia after Serbia and Montenegro…) takes over its predecessor's points; teams that join later start from their own strength. Suspended teams leave the table until they return.</li>
+          <li><b>Starting points:</b> in 2000 every team started from 1,000 plus a head start (or minus a deficit) from its real strength then. A successor (Serbia and Montenegro after Yugoslavia, then Serbia…) takes over its predecessor's points; teams that join later start from their own strength. Suspended teams leave the table until they return.</li>
         </ul><a class="small" href="#office">Ranking regulations →</a></section>
     </aside>
   </div>`;
@@ -1228,10 +1228,10 @@ export function honours() {
   const t = titles(L).filter(x => x.medals.some(Boolean)).sort((a, b) => b.medals[0] - a.medals[0] || b.medals[1] - a.medals[1] || b.medals[2] - a.medals[2]);
   const hosts = Object.entries(L.hosts).sort((a, b) => a[0].slice(2) - b[0].slice(2));
   const years = [...new Set(L.competitions.map(c => c.year))].sort((a, b) => b - a);
-  const cols = [['olympics', 'Olympics'], ['worldcup', 'World Champs'], ['vwc', 'World Cup'], ['gcc', 'Grand Champions'], ['nationsleague', L.gender === 'women' ? 'GP / VNL' : 'WL / VNL'], ['challenger', 'Challenger Cup'], ...L.confeds.map(c => ['cf:' + c.id, c.short])];
+  const cols = [['olympics', 'Olympics'], ['worldcup', 'World Champs'], ['nationsleague', 'VNL'], ...L.confeds.map(c => ['cf:' + c.id, c.short])];
   const find = (y, k) => L.competitions.find(c => c.year === y && (k.startsWith('cf:') ? c.type === 'confed' && c.confed === k.slice(3) : c.type === k));
   return `
-  <div class="page-head"><h1>Honours</h1><span class="sub">Every champion since ${L.settings.startYear || 1990} · ${L.gender === 'women' ? "Women's" : "Men's"} national teams</span></div>
+  <div class="page-head"><h1>Honours</h1><span class="sub">Every champion since ${L.settings.startYear || 2000} · ${L.gender === 'women' ? "Women's" : "Men's"} national teams</span></div>
   <section class="card"><h2>Champions by year</h2><div class="table-wrap"><table class="honours"><thead><tr><th>Year</th>${cols.map(([, l]) => `<th>${esc(l)}</th>`).join('')}</tr></thead><tbody>
     ${years.map(y => `<tr><td class="b">${y}</td>${cols.map(([k]) => { const c = find(y, k); return `<td>${!c ? '<span class="muted">—</span>' : c.status === 'done' ? `<a class="hcell" href="#c-${c.id}">${flag(c.placements[0], 24)}<span>${esc(c.placements[0])}</span></a>` : `<a href="#c-${c.id}" class="small">${c.status === 'active' ? 'Live' : 'To come'}</a>`}</td>`; }).join('')}</tr>`).join('')}
   </tbody></table></div></section>
@@ -1249,8 +1249,8 @@ export function records() {
   const apps = appearances(L).sort((a, b) => b.worldcup + b.olympics - (a.worldcup + a.olympics)).slice(0, 10);
   const gl = g => `<span class="who"><span class="vs">${team(g.match.away, { full: false, size: 18 })} <b>${g.match.result.away}–${g.match.result.home}</b> ${team(g.match.home, { full: false, size: 18 })}</span><small class="muted">${g.comp.year} ${esc(g.comp.short)} · ${esc(g.match.stage)}</small></span>`;
   return `
-  <div class="page-head"><h1>Records &amp; Statistics</h1><span class="sub">${fmt(rb.totalGames)} international matches since ${L.settings.startYear || 1990} · ${fmt(rb.fiveSetters)} went to five sets</span></div>
-  <section class="card"><h2>Most titles</h2>${t.length ? `<div class="table-wrap"><table><thead><tr><th>Nation</th><th class="num">Olympics</th><th class="num">World Champs</th><th class="num">World Cup</th><th class="num">GCC</th><th class="num">${L.gender === 'women' ? 'GP / VNL' : 'WL / VNL'}</th><th class="num">Continental</th><th class="num">Challenger</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.olympics || ''}</td><td class="num b">${x.worldcup || ''}</td><td class="num">${x.vwc || ''}</td><td class="num">${x.gcc || ''}</td><td class="num">${x.nationsleague || ''}</td><td class="num">${x.confed || ''}</td><td class="num">${x.challenger || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No titles yet.</p>'}</section>
+  <div class="page-head"><h1>Records &amp; Statistics</h1><span class="sub">${fmt(rb.totalGames)} international matches since ${L.settings.startYear || 2000} · ${fmt(rb.fiveSetters)} went to five sets</span></div>
+  <section class="card"><h2>Most titles</h2>${t.length ? `<div class="table-wrap"><table><thead><tr><th>Nation</th><th class="num">Olympics</th><th class="num">World Champs</th><th class="num">VNL</th><th class="num">Continental</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.olympics || ''}</td><td class="num b">${x.worldcup || ''}</td><td class="num">${x.nationsleague || ''}</td><td class="num">${x.confed || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No titles yet.</p>'}</section>
   <div class="rec-grid">
     ${recCard('Ranking releases at No. 1', top.map(([c, n]) => `<li><span class="who">${team(c)}</span><span class="val">${n}</span></li>`))}
     ${recCard('World Championship + Olympic appearances', apps.map(a => `<li><span class="who">${team(a.code)}<small class="muted">${a.worldcup} World Champs · ${a.olympics} Olympics</small></span><span class="val">${a.worldcup + a.olympics}</span></li>`))}
@@ -1299,7 +1299,7 @@ export function office(tab = 'tournaments') {
           ${optField(`${L.year >= 2018 ? 'VNL' : L.gender === 'women' ? 'Grand Prix' : 'World League'} size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
-        ${s.followEra !== false && L.year <= (s.historyUntil ?? 2026) ? `<p class="small hint">These follow the real FIVB rules for ${L.year} and change each season until ${s.historyUntil ?? 2026}. To set your own, turn off “Use the real field sizes and qualifying routes” on the Simulation tab first.</p>` : ''}
+        ${s.followEra !== false && L.year <= (s.historyUntil ?? 2026) ? `<p class="small hint">These follow the FIVB's current structure until ${s.historyUntil ?? 2025}. To set your own, turn off “Use the real field sizes and qualifying routes” on the Simulation tab first.</p>` : ''}
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>
           <p>Olympic places not handed to the host, the World Cup (later the World Championship), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. The <b>OQT</b> column sets how many teams each confederation sends: its best finishers at the continental championship that haven't already qualified.</p>`)}
         ${saveBar('save-settings', 'Save')}
@@ -1391,8 +1391,8 @@ export function office(tab = 'tournaments') {
           ${optToggle('st-dyn', s.dynamicRatings !== false, 'Results move ratings during the season', 'Beating stronger nations or scoring big lifts a nation; upsets and heavy defeats drop it, with a little luck either way.')}
           ${optField('How fast ratings move', '', sel('st-formspeed', [[0.5, 'Slow'], [1, 'Normal'], [1.6, 'Fast']], +(s.formSpeed ?? 1)))}
           ${optToggle('st-dev', s.yearlyDevelopment, 'Nations develop between seasons', 'Each nation’s ceiling follows how it played that year.')}
-          ${optField('Follow real history', `Between seasons, each team’s ratings move toward how strong the real team was the next year (until ${s.historyUntil ?? 2026}); results and luck do the rest. 0% is pure simulation, 100% follows history exactly.`, `<span class="row"><input id="st-blend" type="range" min="0" max="100" step="5" value="${Math.round((s.historyBlend ?? 0.7) * 100)}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b>${Math.round((s.historyBlend ?? 0.7) * 100)}%</b></span>`)}
-          ${optToggle('st-era', s.followEra !== false, 'Use the real field sizes and qualifying routes', 'Each season up to the present takes the real number of teams and the real ways to qualify for that year. Turn off to keep your own settings.')}
+          ${optField('Follow real history', `Between seasons, each team’s ratings move toward how strong the real team was the next year (until ${s.historyUntil ?? 2025}); results and luck do the rest. 0% is pure simulation, 100% follows history exactly.`, `<span class="row"><input id="st-blend" type="range" min="0" max="100" step="5" value="${Math.round((s.historyBlend ?? 0.7) * 100)}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b>${Math.round((s.historyBlend ?? 0.7) * 100)}%</b></span>`)}
+          ${optToggle('st-era', s.followEra !== false, 'Use the FIVB\'s current field sizes and qualifying routes', 'Each season up to 2025 takes today\'s team counts and ways to qualify. Turn off to keep your own settings.')}
         </div>
         ${saveBar('save-formula', 'Save simulation settings')}
       </section>
@@ -1405,8 +1405,8 @@ export function office(tab = 'tournaments') {
         <details class="howto"><summary>Paste a save instead</summary><textarea id="paste-save" rows="4" style="width:100%;margin-top:8px" placeholder="Paste save JSON here"></textarea><button class="btn" data-act="paste-save" style="margin-top:6px">Load pasted save</button></details>
       </section>
       <section class="card danger-zone"><div class="card-head"><h2>Start over</h2></div>
-        <p class="small muted">Begins a brand-new ${L.gender === 'women' ? "women's" : "men's"} dynasty in 1990 (the other one is kept). Download a save first if you want to keep this one.</p>
-        <button class="btn danger" data-act="new-dynasty">Start a new ${L.gender === 'women' ? "women's" : "men's"} dynasty (1990)</button>
+        <p class="small muted">Begins a brand-new ${L.gender === 'women' ? "women's" : "men's"} dynasty in 2000 (the other one is kept). Download a save first if you want to keep this one.</p>
+        <button class="btn danger" data-act="new-dynasty">Start a new ${L.gender === 'women' ? "women's" : "men's"} dynasty (2000)</button>
       </section>`;
     },
   };

@@ -4,14 +4,14 @@
 import {
   COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear,
   worldChamp, olympics, continental, euroDirect, confedYearBefore, genderWord, majorName, nextOlympics,
-} from './editions.js?v=20261209154158';
+} from './editions.js?v=20261209161119';
 
 export { COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear, confedYearBefore, genderWord, majorName, nextOlympics };
 
-export const START_YEAR = 1990;
+export const START_YEAR = 2000;
 /** The last season the real-history rating curves cover; after it the simulation takes over. */
 export const HISTORY_END = COPY_UNTIL;
-export const isChallengerYear = y => y >= 2018;
+export const isChallengerYear = () => false;
 
 /** Host of a World Championship / Olympics (real ones to 2025, plus the announced Olympic hosts). */
 export function realHost(gender, key) {
@@ -60,7 +60,7 @@ export function eraSettings(gender, y) {
 
 /** Day of the year each kind of event opens. */
 export const VB_EVENT_DAYS = {
-  nationsleague: 145,
+  nationsleague: 152,
   challenger: 178,
   olympics: 208, // ~July 27
   worldcup: 236, // ~Aug 24 (World Championship)

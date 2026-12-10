@@ -1,14 +1,14 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209154158';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209154158';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209154158';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged } from './tournament.js?v=20261209154158';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209154158';
-import { simulateGame } from './sim.js?v=20261209154158';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209154158';
-import { WORLD } from '../world.js?v=20261209154158';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209154158';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209161119';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209161119';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES } from './rankings.js?v=20261209161119';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged } from './tournament.js?v=20261209161119';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209161119';
+import { simulateGame } from './sim.js?v=20261209161119';
+import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209161119';
+import { WORLD } from '../world.js?v=20261209161119';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209161119';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -518,7 +518,7 @@ export function generateYear(league) {
   }
   // Olympic qualifying held this season (continental qualifiers; the world qualification tournament).
   for (const oy of [y, y + 1, y + 2]) {
-    if (!isOlympicYear(oy) || oy > COPY_UNTIL) continue;
+    if (!isOlympicYear(oy)) continue;
     const og = olympics(oy);
     const key = `OG${oy}`;
     if (og.confed?.from === 'coqt' && og.confed.year === y) { hostFor(league, key); comps.push(...buildCoqt(league, y, key)); }

@@ -1,5 +1,5 @@
 // Derived history: season summaries, head-to-head, titles and the record book.
-import { winnerOf } from './tournament.js?v=20261209154158';
+import { winnerOf } from './tournament.js?v=20261209161119';
 
 const PLACE_TEXT = ['Champion', 'Runner-up', 'Third', 'Fourth'];
 
@@ -178,20 +178,20 @@ export function recordBook(league) {
 
 // ---------- Federation views ----------
 export const FAMILIES = [
-  { key: 'olympics', name: 'Olympic Volleyball Tournament', short: 'Olympics', every: 'Every four years (1992, 1996, …)' },
-  { key: 'worldcup', name: 'FIVB World Championship', short: 'World Championship', every: 'Every four years to 2022, then every odd year from 2025' },
-  { key: 'nationsleague', name: 'World League · Grand Prix · Nations League', short: 'VNL', every: 'Every year (World League for men from 1990 and Grand Prix for women from 1993, then the VNL from 2018)' },
-  { key: 'vwc', name: 'FIVB World Cup', short: 'World Cup', every: 'Every four years in Japan, 1991–2019' },
-  { key: 'gcc', name: 'FIVB World Grand Champions Cup', short: 'Grand Champions Cup', every: 'Every four years in Japan, 1993–2017' },
-  { key: 'confed', name: 'Continental Championships', short: 'Continental Championships', every: 'Every odd year to 2023, every even year from 2026' },
-  { key: 'challenger', name: 'FIVB Challenger Cup', short: 'Challenger Cup', every: 'Every year from 2018' },
-  { key: 'lcq', name: 'Olympic Qualification Tournament', short: 'Olympic Qualification', every: 'The year before each Olympics', qual: true },
-  { key: 'coqt', name: 'Continental Olympic Qualification Tournaments', short: 'Continental Olympic Qualifiers', every: 'January of the Olympic year (1996–2016, 2020)', qual: true },
-  { key: 'wcq', name: 'World Championship Qualification', short: 'WCh Qualifiers', every: 'The year before each World Championship (to 2021)', qual: true },
-  { key: 'nlgroup', name: 'World League / Grand Prix lower groups', short: 'Lower groups', every: '2014–2017: Groups 2 and 3, with promotion and relegation', qual: true },
-  { key: 'confedqual', name: 'Continental Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each continental championship', qual: true },
-  { key: 'confedcup', name: 'Confederation Cups', short: 'Confederation Cups', every: 'Not used in volleyball', qual: true },
-  { key: 'ccqual', name: 'Challenger Cup Qualifiers', short: 'Challenger Cup Qualifiers', every: 'Not used in volleyball', qual: true },
+  { key: 'olympics', name: 'Olympic Volleyball Tournament', short: 'Olympics', every: 'Every four years (2000, 2004, …): 12 teams, three pools of four and quarterfinals' },
+  { key: 'worldcup', name: 'FIVB World Championship', short: 'World Championship', every: 'Every odd year from 2001: 32 teams, eight pools of four and a round of 16' },
+  { key: 'nationsleague', name: 'FIVB Volleyball Nations League', short: 'VNL', every: 'Every year: 18 teams, three weeks of pools, then the Final Eight' },
+  { key: 'confed', name: 'Continental Championships', short: 'Continental Championships', every: 'Every even year from 2000' },
+  { key: 'lcq', name: 'Olympic Qualification Tournaments', short: 'Olympic Qualification', every: 'The year before each Olympics: three tournaments of eight, top two qualify', qual: true },
+  { key: 'confedqual', name: 'European Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each European Championship', qual: true },
+  { key: 'vwc', name: 'FIVB World Cup', short: 'World Cup', every: 'Not used in this structure', hidden: true },
+  { key: 'gcc', name: 'FIVB World Grand Champions Cup', short: 'Grand Champions Cup', every: 'Not used in this structure', hidden: true },
+  { key: 'challenger', name: 'FIVB Challenger Cup', short: 'Challenger Cup', every: 'Not used in this structure', hidden: true },
+  { key: 'coqt', name: 'Continental Olympic Qualification Tournaments', short: 'Continental Olympic Qualifiers', every: 'Not used in this structure', qual: true, hidden: true },
+  { key: 'wcq', name: 'World Championship Qualification', short: 'WCh Qualifiers', every: 'Not used in this structure', qual: true, hidden: true },
+  { key: 'nlgroup', name: 'Lower groups', short: 'Lower groups', every: 'Not used in this structure', qual: true, hidden: true },
+  { key: 'confedcup', name: 'Confederation Cups', short: 'Confederation Cups', every: 'Not used in volleyball', qual: true, hidden: true },
+  { key: 'ccqual', name: 'Challenger Cup Qualifiers', short: 'Challenger Cup Qualifiers', every: 'Not used in volleyball', qual: true, hidden: true },
 ];
 const TITLE_TYPES = ['olympics', 'worldcup', 'nationsleague', 'vwc', 'gcc', 'confed', 'challenger'];
 
@@ -241,7 +241,7 @@ export function tournamentRecord(league, code) {
 /** Current holder of each title (confed titles per confederation). */
 export function titleHolders(league) {
   const out = [];
-  for (const f of FAMILIES.filter(x => !x.qual)) {
+  for (const f of FAMILIES.filter(x => !x.qual && !x.hidden)) {
     if (f.key === 'confed') {
       for (const cf of league.confeds) {
         const c = league.competitions.filter(x => x.type === 'confed' && x.confed === cf.id && x.status === 'done').pop();

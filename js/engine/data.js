@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209154158';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209154158';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209161119';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209161119';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -103,13 +103,13 @@ export const EVENT_WINDOWS = VB_EVENT_WINDOWS;
 export const DEFAULT_HOSTS = {};
 
 export const DEFAULT_SETTINGS = {
-  startYear: 1990,
+  startYear: 2000,
   historyBlend: 0.7, // how strongly ratings follow the real-history curves each off-season (0 = not at all, 1 = exactly)
   historyUntil: 2025, // the curves stop here; after it the simulation decides
   followEra: true, // apply the real field sizes and qualifying routes each season up to historyUntil
   askHosts: false, // continental hosts are chosen by the federation (turn on in the Office to choose them yourself)
   cups: false, // Confederation Cups (a WFF invention) are off in volleyball
-  nationsLeagueSize: 8,
+  nationsLeagueSize: 18,
   challengerSize: 8,
   // Confederation Cups: each confederation's nations outside the Nations League, in divisions.
   cupDivSize: 6, // about this many nations per division (default)
@@ -126,14 +126,14 @@ export const DEFAULT_SETTINGS = {
   confedQual: {}, // per confederation: { size, direct, format: 'groups' | 'playoff' }
   dynamicRatings: true, // results move ratings during the season
   formSpeed: 1,
-  worldCupSize: 16,
+  worldCupSize: 32,
   worldCupDefending: true, // the reigning world champion qualifies
   olympicsSize: 12,
   // Qualification slots (host gets an extra automatic slot; leftovers go to best-ranked wildcards)
-  worldCupSlots: { EU: 9, AS: 5, NC: 4, SA: 2, AF: 2 },
-  olympicSlots: { EU: 1, AS: 1, NC: 1, SA: 1, AF: 1 },
-  olympicFeeder: { from: 'vwc', places: 3 }, // places from an earlier event (World Cup, later the World Championship)
-  olympicRanking: 0, // places by world ranking
+  worldCupSlots: { EU: 1, AS: 1, NC: 1, SA: 1, AF: 1 },
+  olympicSlots: { EU: 0, AS: 0, NC: 0, SA: 0, AF: 0 },
+  olympicFeeder: { from: null, places: 0 }, // places from an earlier event (World Cup, later the World Championship)
+  olympicRanking: 5, // places by world ranking
   // Nations each confederation sends to the Last-Chance Qualifier (best not yet qualified at its championship).
   lcqWorldCup: { EU: 0, AS: 0, NC: 0, SA: 0, AF: 0 },
   lcqOlympic: { EU: 4, AS: 2, NC: 2, SA: 1, AF: 1 },

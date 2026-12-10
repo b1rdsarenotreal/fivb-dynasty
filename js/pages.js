@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209202358';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209202358';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209202358';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209202358';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209202358';
-import { realHost } from './engine/era.js?v=20261209202358';
-import { bindLeague } from './ui.js?v=20261209202358';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209202358';
+} from './engine/league.js?v=20261209203620';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209203620';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209203620';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261209203620';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209203620';
+import { realHost } from './engine/era.js?v=20261209203620';
+import { bindLeague } from './ui.js?v=20261209203620';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209203620';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209202358';
+} from './engine/records.js?v=20261209203620';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209202358';
+} from './ui.js?v=20261209203620';
 
 let L, S;
 export function bindViews(league, state) {
@@ -766,22 +766,24 @@ function advancingCodes(c, gi) {
 const ADV_NOTE = '<p class="small"><span class="key-green"></span> Green: straight through. <span class="key-po"></span> Orange: into a playoff for a place. While a round is being played they show where teams would go if it ended now; once the next round is drawn, where they actually went.</p>';
 
 function standingsTable(c, gi) {
-  const { adv, po } = advancingCodes(c, gi);
   const t = groupStandings(L, c, gi);
-  const cup = c.type === 'confedcup';
-  const releg = c.type === 'nationsleague' && L.competitions.some(x => x.id === `${c.year}-CC`) ? t.length : 0;
-  if (cup) {
+  const ratio = x => (x === Infinity ? 'MAX' : x.toFixed(3));
+  const head = `<div class="table-wrap"><table class="std"><thead><tr><th>Pos.</th><th>Nation</th><th class="num" title="Matches played">P</th><th class="num">W</th><th class="num">L</th><th class="num" title="Match points: 3 for a 3–0 or 3–1 win, 2 for a 3–2 win, 1 for a 2–3 loss">Pts</th><th class="num" title="Sets won">SW</th><th class="num" title="Sets lost">SL</th><th class="num" title="Set ratio">SR</th><th class="num" title="Points won">PW</th><th class="num" title="Points lost">PL</th><th class="num" title="Point ratio">PR</th><th>Last 5</th></tr></thead><tbody>`;
+  const row = (r, cls, badge) => `<tr class="${cls}"><td class="pos">${r.pos}</td><td>${team(r.code)}${badge}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`;
+  if (c.type === 'confedcup') {
+    // Continental Nations Leagues: up (or to the Challenger Cup) and down.
     const two = c.groups.length > 1;
     const down = c.down ? (two ? 1 : c.down) : 0; // two groups: only each group's last-placed nation goes down
-    const adv = two ? c.format.koSize / c.groups.length : c.places; // two groups: top of each into the knockout
-    return `<div class="table-wrap"><table class="std"><thead><tr><th>Pos.</th><th>Nation</th><th class="num">P</th><th class="num">W</th><th class="num">L</th><th class="num">PCT</th><th class="num">RF</th><th class="num">RA</th><th class="num">RD</th><th>Last 5</th></tr></thead><tbody>
-    ${t.map((r, i) => { const up = i < adv, dn = down && i >= t.length - down; if (two) return `<tr class="${up ? 'q promo' : ''} ${i + 1 === adv ? 'cutline' : ''} ${dn ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${up ? ' <span class="badge promo">Knockout</span>' : dn ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num">${r.pct.toFixed(3).replace(/^0/, '')}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.rd > 0 ? '+' : ''}${r.rd}</td><td>${groupForm(c, gi, r.code)}</td></tr>`; return `<tr class="${up ? 'q promo' : ''} ${i + 1 === c.places ? 'cutline' : ''} ${dn ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${up ? ` <span class="badge promo">${c.division === 0 ? 'Challenger Cup' : 'Promotion'}</span>` : dn ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num">${r.pct.toFixed(3).replace(/^0/, '')}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.rd > 0 ? '+' : ''}${r.rd}</td><td>${groupForm(c, gi, r.code)}</td></tr>`; }).join('')}
-    </tbody></table></div>`;
+    const up = two ? c.format.koSize / c.groups.length : c.places; // two groups: top of each into the knockout
+    const upLabel = two ? 'Knockout' : c.division === 0 ? 'Challenger Cup' : 'Promotion';
+    return head + t.map((r, i) => {
+      const u = i < up, dn = down && i >= t.length - down;
+      return row(r, `${u ? 'adv' : ''} ${i + 1 === up ? 'cutline' : ''} ${dn ? 'releg' : ''}`, u ? ` <span class="badge promo">${upLabel}</span>` : dn ? ' <span class="badge releg">Relegation</span>' : '');
+    }).join('') + '</tbody></table></div>';
   }
-  const ratio = x => (x === Infinity ? 'MAX' : x.toFixed(3));
-  return `<div class="table-wrap"><table class="std"><thead><tr><th>Pos.</th><th>Nation</th><th class="num" title="Matches played">P</th><th class="num">W</th><th class="num">L</th><th class="num" title="Match points: 3 for a 3–0 or 3–1 win, 2 for a 3–2 win, 1 for a 2–3 loss">Pts</th><th class="num" title="Sets won">SW</th><th class="num" title="Sets lost">SL</th><th class="num" title="Set ratio">SR</th><th class="num" title="Points won">PW</th><th class="num" title="Points lost">PL</th><th class="num" title="Point ratio">PR</th><th>Last 5</th></tr></thead><tbody>
-    ${t.map((r, i) => `<tr class="${adv.has(r.code) ? 'adv' : po.has(r.code) ? 'po' : ''} ${i + 1 === releg ? 'releg' : ''}"><td class="pos">${r.pos}</td><td>${team(r.code)}${i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : ''}</td><td class="num">${r.gp}</td><td class="num b">${r.w}</td><td class="num">${r.l}</td><td class="num b">${r.mp}</td><td class="num">${r.rf}</td><td class="num">${r.ra}</td><td class="num">${r.gp ? ratio(r.sr) : ''}</td><td class="num">${r.pf || ''}</td><td class="num">${r.pa || ''}</td><td class="num">${r.pf ? ratio(r.pr) : ''}</td><td>${groupForm(c, gi, r.code)}</td></tr>`).join('')}
-  </tbody></table></div>`;
+  const { adv, po } = advancingCodes(c, gi);
+  const releg = c.type === 'nationsleague' && L.competitions.some(x => x.id === `${c.year}-CC`) ? t.length : 0;
+  return head + t.map((r, i) => row(r, `${adv.has(r.code) ? 'adv' : po.has(r.code) ? 'po' : ''} ${i + 1 === releg ? 'releg' : ''}`, i + 1 === releg ? ' <span class="badge releg">Relegation</span>' : '')).join('') + '</tbody></table></div>';
 }
 function releg_note(c) {
   return L.competitions.some(x => x.id === `${c.year}-CC`) ? ' <span class="key-red"></span> Red: the last-placed nation is relegated to the Challenger Cup.' : '';
@@ -816,7 +818,7 @@ function compGroups(c) {
   if (c.type === 'confedcup' && c.groups.length > 1) return `<div class="groups">${c.groups.map((g, gi) => `<section class="card"><h2>${esc(divName(c))} · ${esc(g.name)}</h2>${standingsTable(c, gi)}</section>`).join('')}</div>
     <p class="small"><span class="key-gold"></span> Top ${c.format.koSize / 2} of each group into the knockout${c.places ? ` (${c.division === 0 ? `the top ${c.places} go to the Challenger Cup` : `the top ${c.places === 1 ? 'nation is' : `${c.places} are`} promoted`})` : ''}${c.down ? ' <span class="key-red"></span> The last-placed nation in each group is relegated' : ''}. <a href="#" data-act="comp-tab" data-tab="bracket">Knockout →</a></p>
     <p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
-  if (c.type === 'confedcup') return `<section class="card"><h2>${esc(divName(c))} table</h2>${standingsTable(c, 0)}<p class="small"><span class="key-gold"></span> ${c.division === 0 ? 'To the Challenger Cup' : 'Promoted'}${c.down ? ' <span class="key-red"></span> Relegated' : ''}</p></section><p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
+  if (c.type === 'confedcup') return `<section class="card"><h2>${esc(divName(c))} table</h2>${standingsTable(c, 0)}<p class="small"><span class="key-green"></span> ${c.division === 0 ? 'To the Challenger Cup' : 'Promoted'}${c.down ? ' <span class="key-red"></span> Relegated' : ''}</p></section><p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
   return `<div class="${c.groups.length > 1 ? 'groups' : ''}">${c.groups.map((g, gi) => `<section class="card"><h2>${esc(g.name)}</h2>${standingsTable(c, gi)}${c.format.pools && releg_note(c) ? `<p class="small">${releg_note(c)}</p>` : ''}</section>`).join('')}</div>
     ${ADV_NOTE}<p class="small muted">Ranked by wins, then match points, set ratio and point ratio.</p>`;
 }

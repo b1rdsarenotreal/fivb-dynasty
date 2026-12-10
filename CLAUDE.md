@@ -11,5 +11,6 @@
 - Save format version is `SAVE_VERSION` in `js/engine/league.js`. Keep old saves loading when adding fields.
 - Flags: `js/flags.js` and `js/world.js` (WebP data URLs, flag-icons MIT). Dissolved teams (URS, YUG, TCH, GDR, EUN, SCG) use colour badges.
 - Two saves: `men` and `women` slots in IndexedDB `vb-dynasty`; `league.gender` picks the slot.
-- History: `js/engine/nations.js` (curves, dissolutions, suspensions), `js/engine/era.js` (calendar and rules by season).
+- Dynasties start in 2000 on today's FIVB structure (`js/engine/editions.js`): VNL 18, 32-team World Championship in odd years, Olympics with Paris 2024 qualifying, continental championships in even years. Real hosts only where they fit.
+- History: `js/engine/nations.js` (rating curves, dissolutions, suspensions), `js/engine/era.js` (calendar by season).
 - Keep the page clearly unofficial (no FIVB logo or branding; keep the fan-sim note in the footer).

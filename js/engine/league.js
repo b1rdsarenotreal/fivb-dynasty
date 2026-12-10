@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209192847';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209192847';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209192847';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts } from './tournament.js?v=20261209192847';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209192847';
-import { confedStages, genericStages } from './editions.js?v=20261209192847';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209192847';
-import { simulateGame } from './sim.js?v=20261209192847';
-import { NATION_META, curveAt, existsIn, suspendedIn } from './nations.js?v=20261209192847';
-import { WORLD } from '../world.js?v=20261209192847';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209192847';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261209193407';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261209193407';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261209193407';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts } from './tournament.js?v=20261209193407';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261209193407';
+import { confedStages, genericStages } from './editions.js?v=20261209193407';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261209193407';
+import { simulateGame } from './sim.js?v=20261209193407';
+import { NATION_META, curveAt, existsIn, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261209193407';
+import { WORLD } from '../world.js?v=20261209193407';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261209193407';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -208,8 +208,44 @@ export function nationsInConfed(league, confedId) {
   return Object.values(league.nations).filter(n => n.confed === confedId);
 }
 
+/** A confederation by id, including ones that have since merged (for history). */
+export function confedInfo(league, id) {
+  return league.confeds.find(c => c.id === id) || (league.formerConfeds || []).find(c => c.id === id) || FORMER_CONFEDS.find(c => c.id === id) || null;
+}
+
+/**
+ * NORCECA and the CSV become the Pan American Volleyball Confederation (id 'NC'), at the
+ * start of a season: South American nations move over, the two continental Nations
+ * Leagues merge league by league, and per-confederation settings are combined. Past
+ * events keep their names; the CSV stays on record as a former confederation.
+ */
+export function mergeAmericas(league) {
+  const sa = league.confeds.find(c => c.id === 'SA');
+  if (!sa) return false;
+  const nc = league.confeds.find(c => c.id === 'NC');
+  league.formerConfeds = [...(league.formerConfeds || []), { ...sa, mergedInto: 'NC', mergedIn: league.year }];
+  league.confeds = league.confeds.filter(c => c.id !== 'SA');
+  if (nc) Object.assign(nc, { name: CONFEDS.find(c => c.id === 'NC').name, short: 'PAVC', champ: 'Pan American Championship', champShort: 'Pan American Championship', formerShort: nc.short || OLD_NC.short });
+  for (const n of Object.values(league.nations)) if (n.confed === 'SA') { n.confed = 'NC'; n.formerConfed = 'SA'; }
+  const s = league.settings;
+  const sum = ['worldCupSlots', 'olympicSlots', 'lcqWorldCup', 'lcqOlympic'];
+  for (const k of sum) if (s[k] && s[k].SA != null) { s[k].NC = (+s[k].NC || 0) + (+s[k].SA || 0); delete s[k].SA; }
+  for (const k of ['cupDivSizes', 'cupUps', 'cupDowns', 'cupToCCs', 'confedCoefManual', 'confedQual']) if (s[k]) delete s[k].SA;
+  if (s.confedQual) s.confedQual.NC = { size: 12, direct: 12, format: 'groups' };
+  if (league.cups?.SA || league.cups?.NC) {
+    const a = league.cups.NC?.divs || [], b = league.cups.SA?.divs || [];
+    const divs = Array.from({ length: Math.max(a.length, b.length) }, (_, i) => [...(a[i] || []), ...(b[i] || [])]);
+    league.cups.NC = { divs, moves: {} };
+    delete league.cups.SA;
+  }
+  for (const k of Object.keys(league.confedHosts || {})) if (k.startsWith('SA')) delete league.confedHosts[k];
+  league.coef = null;
+  league.log.unshift({ year: league.year, day: 0, kind: 'move', text: 'NORCECA and the CSV merged into the Pan American Volleyball Confederation' });
+  return true;
+}
+
 export function confedShort(league, id) {
-  return league.confeds.find(c => c.id === id)?.short || id;
+  return confedInfo(league, id)?.short || id;
 }
 
 export function hostFor(league, key) {
@@ -463,7 +499,7 @@ function buildWcq(league, y, spec, key) {
 /** Continental Olympic qualifiers (one place each), early in the Olympic year. */
 function buildCoqt(league, y, key) {
   const out = [];
-  const sizes = { EU: 8, AS: 8, NC: 6, SA: 4, AF: 6 };
+  const sizes = { EU: 8, AS: 8, NC: 8, SA: 4, AF: 6 };
   for (const cf of league.confeds) {
     const members = rankingTable(league, cf.id).length;
     const size = Math.min(sizes[cf.id] || 6, members);
@@ -1453,6 +1489,7 @@ export function advanceYear(league) {
   if (league.settings.yearlyDevelopment) developNations(league);
   snapshotRankings(league, `${y} end`);
   league.year = y + 1;
+  mergeAmericas(league);
   applyHistory(league);
   applyInactivity(league, league.year);
   refreshAllPoints(league);

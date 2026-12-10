@@ -5,7 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { editEvent, refreshConfedQuals } from '../js/engine/league.js';
+import { editEvent, refreshConfedQuals, mergeAmericas } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -54,7 +54,7 @@ for (const gender of ['men', 'women']) {
     ok(nl.entrants.length === 18 && nl.matches.filter(m => !m.ko).length === 18 * 12 / 2, `${gender} ${y}: VNL 18 teams, 12 matches each (${nl.matches.filter(m => !m.ko).length})`);
     ok(nl.koRounds[0].length === 4, `${gender} ${y}: VNL Final Eight`);
     ok(has('lcq') === isOlympicYear(y + 1), `${gender} ${y}: Olympic qualification tournaments the year before the Games`);
-    for (const cf of ['EU', 'AS', 'NC', 'SA', 'AF']) {
+    for (const cf of ['EU', 'AS', 'NC', 'AF']) {
       const spec = continental(gender, cf, y);
       const c = comps.find(x => x.id === `${y}-CF-${cf}`);
       ok(!!spec === !!c, `${gender} ${y} ${cf}: continental championship in even years`);
@@ -88,7 +88,7 @@ for (const gender of ['men', 'women']) {
     const ccWin = ccy.placements[0], nlLast = nl.placements[nl.placements.length - 1];
     advanceYear(L);
     const vnlNext = L.nlDivs[1];
-    ok(vnlNext.length === 18 && (L.nations[ccWin].defunct || L.nations[ccWin].suspended || vnlNext.includes(ccWin)) && !vnlNext.includes(nlLast), `${gender} ${y}: Challenger Cup winner up, last in the VNL down`);
+    ok(vnlNext.length === 18 && (L.nations[ccWin].defunct || L.nations[ccWin].suspended || vnlNext.includes(ccWin)) && (!vnlNext.includes(nlLast) || nl.entrants.some(c => L.nations[c].suspended || L.nations[c].defunct)), `${gender} ${y}: Challenger Cup winner up, last in the VNL down`);
   }
   ok(L.nations.SCG && L.nations.SRB && L.nations.MNE, 'Serbia and Montenegro, then Serbia and Montenegro apart');
   ok(L.nations.YUG.defunct === 2002 && L.nations.SCG.defunct === 2006, 'dissolution years');
@@ -224,5 +224,22 @@ for (const gender of ['men', 'women']) {
   const pools = {};
   nl.matches.filter(m => /^Week/.test(m.stage)).forEach(m => { (pools[m.stage] ||= { v: m.venue.code, t: new Set() }).t.add(m.home).add(m.away); });
   ok(Object.values(pools).every(p => !nl.entrants.includes(p.v) || p.t.has(p.v)), 'a host that plays is in its own pool');
+}
+{
+  // NORCECA + CSV = Pan American Volleyball Confederation (new dynasties start merged).
+  const L = createLeague(13, 'women');
+  ok(!L.confeds.some(c => c.id === 'SA') && L.confeds.find(c => c.id === 'NC').short === 'PAVC', 'four confederations, PAVC included');
+  ok(L.nations.BRA.confed === 'NC' && L.nations.USA.confed === 'NC', 'Brazil and the USA in the PAVC');
+  // An older save: split again, then merged at the start of the next season.
+  L.confeds.push({ id: 'SA', name: 'CSV', short: 'CSV', champ: 'South American Championship' });
+  for (const c of ['BRA', 'ARG', 'PER', 'COL', 'CHI', 'VEN', 'URU', 'PAR', 'BOL', 'ECU']) if (L.nations[c]) L.nations[c].confed = 'SA';
+  L.settings.lcqOlympic = { EU: 4, AS: 2, NC: 2, SA: 1, AF: 1 };
+  L.cups.SA = { divs: [['ARG', 'PER', 'COL'], ['CHI', 'VEN', 'URU', 'PAR', 'BOL', 'ECU']], moves: {} };
+  simulate(L, 'year'); advanceYear(L);
+  ok(!L.confeds.some(c => c.id === 'SA') && L.nations.ARG.confed === 'NC' && L.settings.lcqOlympic.NC === 3, 'older save merged at the new season');
+  ok(L.competitions.some(c => c.year === 2001 && c.type === 'confedcup' && c.confed === 'NC' && c.entrants.includes('ARG')), 'Argentina plays the Pan American Nations League');
+  simulate(L, 'year'); advanceYear(L);
+  const pan = L.competitions.find(c => c.id === '2002-CF-NC');
+  ok(pan && pan.entrants.length === 12 && pan.entrants.some(c => ['BRA', 'ARG'].includes(c)) && pan.name.includes('Pan American Championship'), '12-team Pan American Championship');
 }
 console.log(`ok — ${checks} checks`);

@@ -1,21 +1,21 @@
 // Page views for the federation. Each returns an HTML string for #app.
-import {
+import { confedInfo, confedShort, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209192847';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209192847';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209192847';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209192847';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209192847';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209192847';
+} from './engine/league.js?v=20261209193407';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209193407';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209193407';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209193407';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209193407';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209193407';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209192847';
+} from './engine/records.js?v=20261209193407';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209192847';
+} from './ui.js?v=20261209193407';
 
 let L, S;
 export function bindViews(league, state) {
@@ -311,7 +311,7 @@ export function family(key) {
   if (!f) return '<div class="card empty">Competition not found.</div>';
   if (type === 'confed' && !cfId) return confedChampsIndex(f);
   if (type === 'confedcup') return cfId ? cupHistory(f, cfId) : cupIndex(f);
-  const cf = cfId ? L.confeds.find(x => x.id === cfId) : null;
+  const cf = cfId ? confedInfo(L, cfId) : null;
   if (cfId && !cf) return '<div class="card empty">Confederation not found.</div>';
   const eds = L.competitions.filter(c => c.type === type && (!cf || c.confed === cf.id)).slice().reverse();
   const title = cf ? `${cf.champ || cf.name + ' Championship'}` : f.name;
@@ -375,7 +375,7 @@ function cupIndex(f) {
 
 /** One confederation's Nations League: League A champions, season-by-season movement, records. */
 function cupHistory(f, cfId) {
-  const cf = L.confeds.find(x => x.id === cfId);
+  const cf = confedInfo(L, cfId);
   if (!cf) return '<div class="card empty">Confederation not found.</div>';
   const eds = L.competitions.filter(c => c.type === 'confedcup' && c.confed === cfId);
   const years = [...new Set(eds.map(c => c.year))].sort((a, b) => b - a);
@@ -545,7 +545,7 @@ function qualTarget(c) {
   const t = findCompetition(L, c.qualifiesFor);
   if (t) return t.name;
   const [yy, kind, cf] = c.qualifiesFor.split('-');
-  return kind === 'CF' ? `${yy} ${L.confeds.find(x => x.id === cf)?.short || cf} Championship` : c.qualifiesFor;
+  return kind === 'CF' ? `${yy} ${confedInfo(L, cf)?.short || cf} Championship` : c.qualifiesFor;
 }
 
 // ======================= COMPETITION HUB =======================
@@ -1183,7 +1183,7 @@ function admitPanel() {
   const pick = free.find(r => r[0] === S.worldPick) || null;
   const SOUTH = new Set(['BOL', 'PAR', 'GUY', 'SUR', 'ECU', 'URU', 'PER', 'COL', 'VEN', 'CHI', 'ARG', 'BRA']);
   const VB = { PA: 'NC', AO: 'AS', EU: 'EU', AF: 'AF' };
-  const confOf = r => { const id = SOUTH.has(r[0]) ? 'SA' : VB[r[3]] || r[3]; return L.confeds.some(c => c.id === id) ? id : L.confeds[0]?.id; };
+  const confOf = r => { const id = SOUTH.has(r[0]) && L.confeds.some(c => c.id === 'SA') ? 'SA' : VB[r[3]] || r[3]; return L.confeds.some(c => c.id === id) ? id : L.confeds[0]?.id; };
   const groups = L.confeds.map(cf => ({ cf, rows: free.filter(r => confOf(r) === cf.id) })).filter(g => g.rows.length);
   return `<section class="card" id="admit"><div class="card-head"><h2>Admit a member association</h2><button class="btn sm" data-act="admit-close">Close</button></div>
     <p class="muted">${free.length} Olympic nations aren't members yet. Pick one: its flag, home city and time zone come with it.</p>
@@ -1329,7 +1329,7 @@ function nationEdit(code) {
 export function confeds() {
   const latest = id => L.competitions.filter(c => c.type === 'confed' && c.confed === id && c.status === 'done').pop();
   return `
-  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · odd-year championships decide World Cup and Olympic places</span></div>
+  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · championships every even year; the champions qualify for the next World Championship</span></div>
   <div class="conf-grid">${L.confeds.map(cf => {
     const mem = rankingTable(L, cf.id);
     const ch = latest(cf.id);
@@ -1342,6 +1342,7 @@ export function confeds() {
 
 export function confed(id) {
   const cf = L.confeds.find(c => c.id === id);
+  if (!cf) return `<section class="card"><h2>${esc(confedInfo(L, id)?.name || id)}</h2><p class="muted">${confedInfo(L, id)?.mergedInto ? `Merged into the ${esc(confedShort(L, confedInfo(L, id).mergedInto))}${confedInfo(L, id).mergedIn ? ` in ${confedInfo(L, id).mergedIn}` : ''}.` : 'No longer a confederation.'}</p></section>`;
   if (!cf) return '<div class="card empty">Confederation not found.</div>';
   const mem = rankingTable(L, id);
   const champs = L.competitions.filter(c => c.type === 'confed' && c.confed === id).reverse();

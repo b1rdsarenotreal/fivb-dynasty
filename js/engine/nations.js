@@ -13,10 +13,16 @@
 export const CONFEDS = [
   { id: 'EU', name: 'Confédération Européenne de Volleyball', short: 'CEV', champ: 'European Championship', champShort: 'EuroVolley' },
   { id: 'AS', name: 'Asian Volleyball Confederation', short: 'AVC', champ: 'Asian Championship', champShort: 'Asian Championship' },
-  { id: 'NC', name: 'North, Central America and Caribbean Volleyball Confederation', short: 'NORCECA', champ: 'NORCECA Championship', champShort: 'NORCECA Championship' },
-  { id: 'SA', name: 'Confederación Sudamericana de Voleibol', short: 'CSV', champ: 'South American Championship', champShort: 'South American Championship' },
+  { id: 'NC', name: 'Pan American Volleyball Confederation', short: 'PAVC', champ: 'Pan American Championship', champShort: 'Pan American Championship' },
   { id: 'AF', name: 'Confédération Africaine de Volleyball', short: 'CAVB', champ: 'African Championship', champShort: 'African Championship' },
 ];
+
+// NORCECA and the CSV merged into the Pan American Volleyball Confederation (id 'NC').
+// Older saves keep their history under the old names.
+export const FORMER_CONFEDS = [
+  { id: 'SA', name: 'Confederación Sudamericana de Voleibol', short: 'CSV', champ: 'South American Championship', champShort: 'South American Championship', mergedInto: 'NC' },
+];
+export const OLD_NC = { name: 'North, Central America and Caribbean Volleyball Confederation', short: 'NORCECA', champ: 'NORCECA Championship', champShort: 'NORCECA Championship' };
 
 export const VB_NATIONS = [
   // ---------- Europe (CEV) ----------
@@ -99,17 +105,17 @@ export const VB_NATIONS = [
   ['BAR', 'Barbados', 'NC', '1990:44', '1990:42'],
   ['HON', 'Honduras', 'NC', '1990:40', '1990:40', { city: 'Tegucigalpa' }],
 
-  // ---------- South America (CSV) ----------
-  ['BRA', 'Brazil', 'SA', '1990:84 1992:92 1996:85 2000:86 2002:95 2004:97 2006:97 2008:95 2010:96 2012:93 2014:92 2016:93 2018:90 2021:89 2024:85 2025:84', '1990:84 1994:92 1996:91 2000:89 2004:89 2006:93 2008:96 2010:93 2012:94 2014:93 2016:92 2021:90 2022:90 2024:91 2025:90', { city: 'Rio de Janeiro' }],
-  ['ARG', 'Argentina', 'SA', '1990:82 1996:80 2000:81 2002:82 2010:78 2016:80 2021:85 2024:80', '1990:62 2018:70 2021:72 2024:70', { city: 'Buenos Aires' }],
-  ['VEN', 'Venezuela', 'SA', '1990:66 2008:72 2016:68', '1990:58 2020:56', { city: 'Caracas' }],
-  ['CHI', 'Chile', 'SA', '1990:58 2016:66', '1990:52', { city: 'Santiago' }],
-  ['COL', 'Colombia', 'SA', '1990:55 2024:62', '1990:54 2019:66 2024:62', { city: 'Bogotá', tz: 'America/Bogota' }],
-  ['PER', 'Peru', 'SA', '1990:55', '1990:85 1993:80 1996:70 2000:66 2010:62 2024:60', { city: 'Lima' }],
-  ['URU', 'Uruguay', 'SA', '1990:52', '1990:50', { city: 'Montevideo' }],
-  ['PAR', 'Paraguay', 'SA', '1990:48', '1990:48'],
-  ['BOL', 'Bolivia', 'SA', '1990:42', '1990:42'],
-  ['ECU', 'Ecuador', 'SA', '1990:44', '1990:42', { city: 'Quito', tz: 'America/Guayaquil' }],
+  // ---------- South America (formerly CSV, now Pan American) ----------
+  ['BRA', 'Brazil', 'NC', '1990:84 1992:92 1996:85 2000:86 2002:95 2004:97 2006:97 2008:95 2010:96 2012:93 2014:92 2016:93 2018:90 2021:89 2024:85 2025:84', '1990:84 1994:92 1996:91 2000:89 2004:89 2006:93 2008:96 2010:93 2012:94 2014:93 2016:92 2021:90 2022:90 2024:91 2025:90', { city: 'Rio de Janeiro' }],
+  ['ARG', 'Argentina', 'NC', '1990:82 1996:80 2000:81 2002:82 2010:78 2016:80 2021:85 2024:80', '1990:62 2018:70 2021:72 2024:70', { city: 'Buenos Aires' }],
+  ['VEN', 'Venezuela', 'NC', '1990:66 2008:72 2016:68', '1990:58 2020:56', { city: 'Caracas' }],
+  ['CHI', 'Chile', 'NC', '1990:58 2016:66', '1990:52', { city: 'Santiago' }],
+  ['COL', 'Colombia', 'NC', '1990:55 2024:62', '1990:54 2019:66 2024:62', { city: 'Bogotá', tz: 'America/Bogota' }],
+  ['PER', 'Peru', 'NC', '1990:55', '1990:85 1993:80 1996:70 2000:66 2010:62 2024:60', { city: 'Lima' }],
+  ['URU', 'Uruguay', 'NC', '1990:52', '1990:50', { city: 'Montevideo' }],
+  ['PAR', 'Paraguay', 'NC', '1990:48', '1990:48'],
+  ['BOL', 'Bolivia', 'NC', '1990:42', '1990:42'],
+  ['ECU', 'Ecuador', 'NC', '1990:44', '1990:42', { city: 'Quito', tz: 'America/Guayaquil' }],
 
   // ---------- Africa (CAVB) ----------
   ['EGY', 'Egypt', 'AF', '1990:66 2010:72 2024:70', '1990:56 2020:58', { city: 'Cairo' }],

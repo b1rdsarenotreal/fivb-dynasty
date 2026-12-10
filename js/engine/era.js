@@ -4,7 +4,7 @@
 import {
   COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear,
   worldChamp, olympics, continental, euroDirect, confedYearBefore, genderWord, majorName, nextOlympics,
-} from './editions.js?v=20261209192847';
+} from './editions.js?v=20261209193407';
 
 export { COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear, confedYearBefore, genderWord, majorName, nextOlympics };
 
@@ -42,7 +42,7 @@ export function eraSettings(gender, y) {
   const og = oy && olympics(oy);
   if (og) {
     s.olympicsSize = og.size;
-    s.olympicSlots = Object.fromEntries(['EU', 'AS', 'NC', 'SA', 'AF'].map(k => [k, og.confed ? 1 : 0]));
+    s.olympicSlots = Object.fromEntries(['EU', 'AS', 'NC', 'AF'].map(k => [k, og.confed ? 1 : 0]));
     s.olympicFeeder = og.feeder ? { from: og.feeder.from, places: og.feeder.places } : { from: null, places: 0 };
     s.olympicRanking = og.ranking || 0;
     s.olympicWqt = og.wqt ? { places: og.wqt.places, pools: og.wqt.pools, poolSize: og.wqt.poolSize || 4 } : { places: 0, pools: 0, poolSize: 4 };
@@ -50,7 +50,7 @@ export function eraSettings(gender, y) {
   const cy = nextYear(y + 1, isConfedYear);
   const eu = continental(gender, 'EU', cy);
   s.confedQual = {};
-  for (const cf of ['EU', 'AS', 'NC', 'SA', 'AF']) {
+  for (const cf of ['EU', 'AS', 'NC', 'AF']) {
     const c = continental(gender, cf, cy) || continental(gender, cf, nextYear(cy + 1, isConfedYear));
     const size = c?.size || 8;
     s.confedQual[cf] = { size, direct: cf === 'EU' && eu ? euroDirect(size) : size, format: 'groups' };

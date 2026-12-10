@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall } from './engine/league.js?v=20261209192847';
-import { rankingTable } from './engine/rankings.js?v=20261209192847';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209192847';
-import { winProbability } from './engine/sim.js?v=20261209192847';
-import { formatTime } from './engine/time.js?v=20261209192847';
-import { FLAGS } from './flags.js?v=20261209192847';
-import { WORLD_FLAGS } from './world.js?v=20261209192847';
-import { setScores } from './engine/sim.js?v=20261209192847';
+import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261209193407';
+import { rankingTable } from './engine/rankings.js?v=20261209193407';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261209193407';
+import { winProbability } from './engine/sim.js?v=20261209193407';
+import { formatTime } from './engine/time.js?v=20261209193407';
+import { FLAGS } from './flags.js?v=20261209193407';
+import { WORLD_FLAGS } from './world.js?v=20261209193407';
+import { setScores } from './engine/sim.js?v=20261209193407';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -110,13 +110,13 @@ export function team(code, { full = true, rank = false, link = true, size = 22 }
 }
 
 export function confBadge(id, { link = true } = {}) {
-  const c = L.confeds.find(x => x.id === id);
+  const c = confedInfo(L, id);
   const label = esc(c?.short || id);
   const style = `style="--cc:${confedColor(id)}"`;
-  return link ? `<a class="cbadge" ${style} href="#confed-${esc(id)}">${label}</a>` : `<span class="cbadge" ${style}>${label}</span>`;
+  return link && L.confeds.some(x => x.id === id) ? `<a class="cbadge" ${style} href="#confed-${esc(id)}">${label}</a>` : `<span class="cbadge" ${style}>${label}</span>`;
 }
 
-const cfShort = comp => L.confeds.find(c => c.id === comp.confed)?.short || comp.confed || '';
+const cfShort = comp => confedInfo(L, comp.confed)?.short || comp.confed || '';
 export function compLabel(comp) {
   if (comp.type === 'confed') return comp.short;
   if (comp.type === 'confedqual') return `${cfShort(comp)} Championship qualifying`;

@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209192847';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209192847';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209193407';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209193407';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -131,13 +131,13 @@ export const DEFAULT_SETTINGS = {
   worldCupDefending: true, // the reigning world champion qualifies
   olympicsSize: 12,
   // Qualification slots (host gets an extra automatic slot; leftovers go to best-ranked wildcards)
-  worldCupSlots: { EU: 1, AS: 1, NC: 1, SA: 1, AF: 1 },
-  olympicSlots: { EU: 0, AS: 0, NC: 0, SA: 0, AF: 0 },
+  worldCupSlots: { EU: 1, AS: 1, NC: 1, AF: 1 },
+  olympicSlots: { EU: 0, AS: 0, NC: 0, AF: 0 },
   olympicFeeder: { from: null, places: 0 }, // places from an earlier event (World Cup, later the World Championship)
   olympicRanking: 5, // places by world ranking
   // Nations each confederation sends to the Last-Chance Qualifier (best not yet qualified at its championship).
-  lcqWorldCup: { EU: 0, AS: 0, NC: 0, SA: 0, AF: 0 },
-  lcqOlympic: { EU: 4, AS: 2, NC: 2, SA: 1, AF: 1 },
+  lcqWorldCup: { EU: 0, AS: 0, NC: 0, AF: 0 },
+  lcqOlympic: { EU: 4, AS: 2, NC: 3, AF: 1 },
   // Ranking formula (Elo-style, like FIFA SUM / FIVB)
   // Which ranking counts: 'fivb' (the FIVB World Ranking, as used since 2020) or 'classic'
   // (the Elo formula below with placement bonuses). Both are kept up to date.

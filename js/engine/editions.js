@@ -237,9 +237,9 @@ export function worldChamp(gender, y) {
   // Qualification: continental qualifiers the year before (to 2022); from 2025 the
   // continental champions and the world ranking.
   let slots, route;
-  if (size === 16) { slots = { EU: 6, AS: 3, NC: 2, SA: 2, AF: 1 }; route = y === 1990 ? 'ranking' : 'wcq'; }
-  else if (size === 24) { slots = { EU: 8, AS: 4, NC: 4, SA: 3, AF: 3 }; route = 'wcq'; }
-  else { slots = { EU: 1, AS: 1, NC: 1, SA: 1, AF: 1 }; route = 'champions'; }
+  if (size === 16) { slots = { EU: 6, AS: 3, NC: 4, AF: 1 }; route = y === 1990 ? 'ranking' : 'wcq'; }
+  else if (size === 24) { slots = { EU: 8, AS: 4, NC: 7, AF: 3 }; route = 'wcq'; }
+  else { slots = { EU: 1, AS: 1, NC: 1, AF: 1 }; route = 'champions'; }
   return { host, city, size, stages, slots, route, defending: true };
 }
 
@@ -335,8 +335,9 @@ export function genericStages(n) {
 
 // Today's continental championships: field size, and the real hosts of 2026.
 const CONT_NOW = {
-  men: { EU: [24, [['BUL', 'Sofia']]], AS: [12, [['JPN', 'Fukuoka']]], AF: [13, [['TUN', 'Tunis']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['CAN', 'Moncton']]] },
-  women: { EU: [24, [['TUR', 'Istanbul']]], AS: [14, [['THA', 'Nakhon Ratchasima']]], AF: [12, [['KEN', 'Nairobi']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [7, [['DOM', 'Santo Domingo']]] },
+  // NC is the Pan American Championship (NORCECA and South America together): 12 teams.
+  men: { EU: [24, [['BUL', 'Sofia']]], AS: [12, [['JPN', 'Fukuoka']]], AF: [13, [['TUN', 'Tunis']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [12, [['CAN', 'Moncton']]] },
+  women: { EU: [24, [['TUR', 'Istanbul']]], AS: [14, [['THA', 'Nakhon Ratchasima']]], AF: [12, [['KEN', 'Nairobi']]], SA: [5, [['BRA', 'Rio de Janeiro']]], NC: [12, [['DOM', 'Santo Domingo']]] },
 };
 /** The usual format for a continental championship of `size` teams. */
 export function confedStages(cf, size) {

@@ -1,16 +1,16 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
-  dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209193407';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209193407';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209193407';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209193407';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209193407';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209193407';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209193407';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209193407';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209193407';
-import * as P from './pages.js?v=20261209193407';
+  dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
+} from './engine/league.js?v=20261209194525';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209194525';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209194525';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209194525';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209194525';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209194525';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209194525';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209194525';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209194525';
+import * as P from './pages.js?v=20261209194525';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -538,7 +538,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209193407');
+        S.world = await import('./world.js?v=20261209194525');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -707,9 +707,13 @@ const actions = {
       const k = i.dataset.cuprule;
       st[maps[k]][i.dataset.cupcf] = Math.max(lim[k][0], Math.min(lim[k][1], Math.round(+i.value)));
     });
+    const ccEl = document.getElementById('st-ccsize'), relEl = document.getElementById('st-ccrel');
+    if (ccEl) st.challengerSize = Math.max(4, Math.min(16, Math.round(+ccEl.value || 8)));
+    if (relEl) st.challengerRelegated = relEl.checked;
+    const ccNote = refreshChallenger(L) ? ` The ${L.year} Challenger Cup was updated.` : '';
     const now = refreshCups(L);
     const short = id => L.confeds.find(c => c.id === id)?.short || id;
-    toast(now.length ? `Saved. ${L.year} divisions rebuilt for ${now.map(short).join(', ')}${now.length < L.confeds.length ? '; the rest start next season' : ''}.` : 'Saved. The new rules start next season.');
+    toast(now.length ? `Saved.${ccNote} ${L.year} leagues rebuilt for ${now.map(short).join(', ')}${now.length < L.confeds.length ? '; the rest start next season' : ''}.` : `Saved.${ccNote} The new league rules start next season.`);
     commit();
   },
   'save-windows'() {

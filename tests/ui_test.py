@@ -29,7 +29,7 @@ def season(pg):
 
 def walk(pg, tag):
     for h in ["home", "matches", "competitions", "ranking", "members", "confeds", "honours", "records",
-              "office", "office-qualifying", "office-rankings", "office-calendar", "office-simulation", "office-archive",
+              "office", "office-qualifying", "office-cups", "office-rankings", "office-calendar", "office-simulation", "office-archive",
               "family-olympics", "family-worldcup", "family-nationsleague", "family-confed", "family-lcq",
               "nation-BRA", "nation-ITA-matches", "nation-USA-honours", "nation-YUG", "confed-EU"]:
         go(pg, h)

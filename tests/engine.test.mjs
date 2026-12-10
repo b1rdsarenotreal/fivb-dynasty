@@ -46,7 +46,7 @@ for (const gender of ['men', 'women']) {
     ok(!has('vwc') && !has('gcc') && !has('wcq') && !has('coqt'), `${gender} ${y}: no events outside today's structure`);
     const ccy = comps.find(c => c.type === 'challenger');
     ok(ccy && ccy.entrants.length === 8 && ccy.status === 'done', `${gender} ${y}: 8-team Challenger Cup`);
-    ok(ccy.entrants.every(c => !comps.find(x => x.type === 'nationsleague').entrants.includes(c)), `${gender} ${y}: Challenger Cup teams are outside the VNL`);
+    ok(ccy.entrants.filter(c => comps.find(x => x.type === 'nationsleague').entrants.includes(c)).join() === (ccy.relegatedEntrant || ''), `${gender} ${y}: Challenger Cup: outside the VNL, plus the VNL's last team`);
     const cups = comps.filter(c => c.type === 'confedcup');
     ok(L.confeds.every(cf => cups.some(c => c.confed === cf.id && c.division === 0)), `${gender} ${y}: a League A in every confederation`);
     ok(/Nations League · League A/.test(cups[0].name), `${gender} ${y}: continental Nations League names`);
@@ -88,7 +88,7 @@ for (const gender of ['men', 'women']) {
     const ccWin = ccy.placements[0], nlLast = nl.placements[nl.placements.length - 1];
     advanceYear(L);
     const vnlNext = L.nlDivs[1];
-    ok(vnlNext.length === 18 && (L.nations[ccWin].defunct || L.nations[ccWin].suspended || vnlNext.includes(ccWin)) && (!vnlNext.includes(nlLast) || nl.entrants.some(c => L.nations[c].suspended || L.nations[c].defunct)), `${gender} ${y}: Challenger Cup winner up, last in the VNL down`);
+    ok(vnlNext.length === 18 && (L.nations[ccWin].defunct || L.nations[ccWin].suspended || vnlNext.includes(ccWin)) && (ccWin === nlLast || !vnlNext.includes(nlLast) || nl.entrants.some(c => L.nations[c].suspended || L.nations[c].defunct)), `${gender} ${y}: Challenger Cup winner up, last in the VNL down`);
   }
   ok(L.nations.SCG && L.nations.SRB && L.nations.MNE, 'Serbia and Montenegro, then Serbia and Montenegro apart');
   ok(L.nations.YUG.defunct === 2002 && L.nations.SCG.defunct === 2006, 'dissolution years');
@@ -241,5 +241,21 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year'); advanceYear(L);
   const pan = L.competitions.find(c => c.id === '2002-CF-NC');
   ok(pan && pan.entrants.length === 12 && pan.entrants.some(c => ['BRA', 'ARG'].includes(c)) && pan.name.includes('Pan American Championship'), '12-team Pan American Championship');
+}
+{
+  // Office places: World Championship and Olympic continental places; the VNL's last team in the Challenger Cup.
+  const L = createLeague(21, 'men');
+  L.settings.worldCupSlots = { EU: 4, AS: 2, NC: 1, AF: 1 };
+  L.settings.olympicSlots = { EU: 1, AS: 1, NC: 1, AF: 1 };
+  simulate(L, 'year');
+  const cc = L.competitions.find(c => c.id === '2000-CC'), nl = L.competitions.find(c => c.id === '2000-NL');
+  ok(cc.entrants.includes(nl.placements[nl.placements.length - 1]) && cc.relegatedEntrant === nl.placements[nl.placements.length - 1], "the VNL's last team plays the Challenger Cup");
+  ok(cc.start > nl.start + 28, 'Challenger Cup after the VNL preliminary round');
+  advanceYear(L); simulate(L, 'year');
+  const notes = Object.values(L.qualificationNotes.WC2001);
+  ok(notes.filter(v => /^CEV #/.test(v)).length === 4 && notes.filter(v => /^AVC #/.test(v)).length === 2, 'World Championship continental places from the Office');
+  while (L.year < 2004) { advanceYear(L); simulate(L, 'year'); }
+  const og = Object.values(L.qualificationNotes.OG2004);
+  ok(['CEV', 'AVC', 'PAVC', 'CAVB'].every(k => og.some(v => v.startsWith(k + ' #'))), 'Olympic continental places from the Office');
 }
 console.log(`ok — ${checks} checks`);

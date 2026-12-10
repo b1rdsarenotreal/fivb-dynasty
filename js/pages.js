@@ -2,20 +2,20 @@
 import { confedInfo, confedShort, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261209193407';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209193407';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261209193407';
-import { olympics as olympicsSpec } from './engine/editions.js?v=20261209193407';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209193407';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209193407';
+} from './engine/league.js?v=20261209194525';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261209194525';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261209194525';
+import { olympics as olympicsSpec } from './engine/editions.js?v=20261209194525';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261209194525';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261209194525';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261209193407';
+} from './engine/records.js?v=20261209194525';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261209193407';
+} from './ui.js?v=20261209194525';
 
 let L, S;
 export function bindViews(league, state) {
@@ -830,7 +830,7 @@ function majorQual(c) {
 function compQualRest(c) {
   if (c.type === 'challenger' && L.competitions.some(x => x.type === 'confedcup' && x.year === c.year && x.division === 0)) {
     const tops = L.competitions.filter(x => x.type === 'confedcup' && x.year === c.year && x.division === 0);
-    return `<section class="card"><h2>How the field is made</h2><p>The top of every continental Nations League’s League A (${L.confeds.map(cf => `${cupRules(L, cf.id).cc} from ${esc(cf.short)}`).join(', ')})${c.entrants.length && tops.reduce((a, q) => a + q.places, 0) !== c.entrants.length ? ` (topped up or trimmed to ${c.entrants.length} by world ranking)` : ''}. The winner is promoted to the Nations League.</p>
+    return `<section class="card"><h2>How the field is made</h2><p>${c.relegatedEntrant ? `${esc(N(c.relegatedEntrant).name)}, last in the ${c.year} VNL, plays for its place back. ` : L.settings.challengerRelegated !== false ? 'The VNL’s last-placed team plays for its place back. ' : ''}Then the top of every continental Nations League’s League A (${L.confeds.map(cf => `${cupRules(L, cf.id).cc} from ${esc(cf.short)}`).join(', ')})${c.entrants.length ? `, trimmed or topped up to ${c.entrants.length} by world ranking` : ''}. The winner plays in next year’s VNL.</p>
       <div class="road-rows">${tops.map(q => `<div class="road-row"><span class="road-cf">${eventBadge(q)}<small>${q.places} places</small></span><span class="road-picks">${q.status === 'done' ? q.qualified.map(code => `<a class="qchip in" href="#nation-${code}">${flag(code, 20)}${esc(code)}</a>`).join('') : '<span class="muted small">To be decided</span>'}</span><a class="small" href="#c-${q.id}">League A →</a></div>`).join('')}</div></section>`;
   }
   if (c.type === 'challenger') {
@@ -1406,7 +1406,7 @@ function recCard(title, items) {
 }
 
 // ======================= FEDERATION OFFICE =======================
-const OFFICE_TABS = [['tournaments', 'Tournaments'], ['qualifying', 'Qualifying'], ['rankings', 'World Ranking'], ['calendar', 'Hosts & calendar'], ['simulation', 'Simulation'], ['archive', 'Archive']];
+const OFFICE_TABS = [['tournaments', 'Tournaments'], ['qualifying', 'Qualifying'], ['cups', 'Nations Leagues'], ['rankings', 'World Ranking'], ['calendar', 'Hosts & calendar'], ['simulation', 'Simulation'], ['archive', 'Archive']];
 const optToggle = (id, on, title, desc = '') => `<label class="opt"><span class="opt-text"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</span><input type="checkbox" class="switch" id="${id}" ${on ? 'checked' : ''}></label>`;
 const optField = (title, desc, control) => `<div class="opt"><span class="opt-text"><b>${title}</b>${desc ? `<small>${desc}</small>` : ''}</span><span class="opt-ctl">${control}</span></div>`;
 const howItWorks = (body, label = 'How it works') => `<details class="howto"><summary>${label}</summary><div class="small muted">${body}</div></details>`;
@@ -1439,7 +1439,6 @@ export function office(tab = 'tournaments') {
           ${optField(`${L.year >= 2018 ? 'VNL' : L.gender === 'women' ? 'Grand Prix' : 'World League'} size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
-        ${s.followEra !== false && L.year <= (s.historyUntil ?? 2026) ? `<p class="small hint">These follow the FIVB's current structure until ${s.historyUntil ?? 2025}. To set your own, turn off “Use the real field sizes and qualifying routes” on the Simulation tab first.</p>` : ''}
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>
           <p>Olympic places not handed to the host, the World Cup (later the World Championship), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. The <b>OQT</b> column sets how many teams each confederation sends: its best finishers at the continental championship that haven't already qualified.</p>`)}
         ${saveBar('save-settings', 'Save')}
@@ -1474,9 +1473,14 @@ export function office(tab = 'tournaments') {
         <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th class="num">Nations</th><th class="num">Per league</th><th class="num">Promoted</th><th class="num">Relegated</th><th class="num">To Challenger Cup</th><th>Leagues</th></tr></thead><tbody>
         ${L.confeds.map(c => { const n = (L.cups?.[c.id]?.divs || []).flat().length; const R = cupRules(L, c.id); const inp = (k, v, lo, hi) => `<input type="number" min="${lo}" max="${hi}" data-cuprule="${k}" data-cupcf="${c.id}" value="${v}" style="width:4.5em">`; return `<tr><td>${confBadge(c.id)}</td><td class="num">${n}</td><td class="num">${inp('size', R.size, 3, 10)}</td><td class="num">${inp('up', R.up, 0, 4)}</td><td class="num">${inp('down', R.down, 0, 4)}</td><td class="num">${inp('cc', R.cc, 0, 6)}</td><td class="small">${divisionSizes(L, n, c.id).map((k, i) => `<span class="div-pill">${divLetter(i)} ${k}</span>`).join('') || '—'}</td></tr>`; }).join('')}
         </tbody></table></div>
-        ${howItWorks(`<p>The top of each League A go to the Challenger Cup; a nation relegated from the VNL returns to League A. Promoted and Relegated count per league boundary. The Challenger Cup takes ${L.settings.challengerSize} nations: if the League A places add up to more, the lowest-ranked miss out; if fewer, the best-ranked nations outside the VNL fill the gap.</p>
+        <h3 style="margin-top:18px">Challenger Cup</h3>
+        <div class="opts">
+          ${optField('Teams', 'A straight knockout of 8 by default; other sizes play pools then a knockout. The winner joins next year’s VNL.', num('st-ccsize', L.settings.challengerSize || 8, 4, 16))}
+          ${optToggle('st-ccrel', L.settings.challengerRelegated !== false, 'The VNL’s relegated team plays the Challenger Cup', 'The last-placed VNL team after the preliminary round gets a place, and keeps its VNL spot if it wins. The cup is played right after the VNL’s preliminary round.')}
+        </div>
+        ${howItWorks(`<p>The Challenger Cup field: the host${L.settings.challengerRelegated !== false ? ', the VNL’s last-placed team' : ''}, then the top of each League A (the “To Challenger Cup” column). If that adds up to more than ${L.settings.challengerSize || 8}, the lowest-ranked League A qualifiers miss out; if fewer, the best-ranked nations outside the VNL fill the gap. A nation relegated from the VNL drops into its League A the next season. Promoted and Relegated count per league boundary.</p>
           <p>Leagues are kept even: 19 nations at about 6 per league make 7, 6 and 6. Leagues of 8 or more play two groups and a knockout, and only the last-placed nation in each group goes down.</p>`)}
-        ${saveBar('save-cups', 'Save cup rules')}
+        ${saveBar('save-cups', 'Save Nations League rules')}
       </section>`;
     },
     rankings() {
@@ -1545,8 +1549,7 @@ export function office(tab = 'tournaments') {
           ${optField('How fast ratings move', '', sel('st-formspeed', [[0.5, 'Slow'], [1, 'Normal'], [1.6, 'Fast']], +(s.formSpeed ?? 1)))}
           ${optToggle('st-dev', s.yearlyDevelopment, 'Nations develop between seasons', 'Each nation’s ceiling follows how it played that year.')}
           ${optField('Follow real history', `Between seasons, each team’s ratings move toward how strong the real team was the next year (until ${s.historyUntil ?? 2025}); results and luck do the rest. 0% is pure simulation, 100% follows history exactly.`, `<span class="row"><input id="st-blend" type="range" min="0" max="100" step="5" value="${Math.round((s.historyBlend ?? 0.7) * 100)}" oninput="this.nextElementSibling.textContent=this.value+'%'"><b>${Math.round((s.historyBlend ?? 0.7) * 100)}%</b></span>`)}
-          ${optToggle('st-era', s.followEra !== false, 'Use the FIVB\'s current field sizes and qualifying routes', 'Each season up to 2025 takes today\'s team counts and ways to qualify. Turn off to keep your own settings.')}
-        </div>
+                  </div>
         ${saveBar('save-formula', 'Save simulation settings')}
       </section>
       `;

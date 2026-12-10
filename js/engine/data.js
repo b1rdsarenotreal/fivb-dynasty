@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209193407';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209193407';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261209194525';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261209194525';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -110,6 +110,7 @@ export const DEFAULT_SETTINGS = {
   askHosts: false, // continental hosts are chosen by the federation (turn on in the Office to choose them yourself)
   cups: true, // continental Nations Leagues (League A, B, C…) for every nation outside the VNL
   challengerCup: true, // the Challenger Cup: the winner joins next year's VNL
+  challengerRelegated: true, // the VNL's last-placed team plays the Challenger Cup for its place back
   nationsLeagueSize: 18,
   challengerSize: 8,
   // Confederation Cups: each confederation's nations outside the Nations League, in divisions.

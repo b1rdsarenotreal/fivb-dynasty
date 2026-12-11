@@ -1,21 +1,43 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, qualWindowPassed, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261209205041';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261209205041';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261209205041';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261209205041';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261209205041';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261209205041';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261209205041';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261209205041';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261209205041';
-import * as P from './pages.js?v=20261209205041';
+} from './engine/league.js?v=20261210201338';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261210201338';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261210201338';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261210201338';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261210201338';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261210201338';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261210201338';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261210201338';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261210201338';
+import * as P from './pages.js?v=20261210201338';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
 const app = document.getElementById('app');
 const N = c => L.nations[c];
+
+
+// ---------- looks ----------
+// Classic is the original; the others restyle the whole page (see css/style.css, html[data-skin]).
+const SKINS = [['classic', 'Classic'], ['arena', 'Arena'], ['beach', 'Beach'], ['almanac', 'Almanac']];
+const SKIN_FONTS = {
+  arena: 'family=Saira+Condensed:wght@600;700;800&family=Saira:wght@400;500;600;700',
+  beach: 'family=Fraunces:opsz,wght@9..144,600;9..144,800&family=DM+Sans:wght@400;500;600;700',
+  almanac: 'family=Newsreader:opsz,wght@6..72,600;6..72,800&family=Libre+Franklin:wght@400;500;600;700',
+};
+const currentSkin = () => document.documentElement.dataset.skin || 'classic';
+function applySkin(k) {
+  if (!SKINS.some(([x]) => x === k)) k = 'classic';
+  document.documentElement.dataset.skin = k;
+  if (SKIN_FONTS[k] && !document.getElementById(`font-${k}`)) {
+    const l = document.createElement('link');
+    l.id = `font-${k}`; l.rel = 'stylesheet';
+    l.href = `https://fonts.googleapis.com/css2?${SKIN_FONTS[k]}&display=swap`;
+    document.head.appendChild(l);
+  }
+}
+try { applySkin(localStorage.getItem('vb-skin') || 'classic'); } catch { applySkin('classic'); }
 
 function bind() {
   bindLeague(L);
@@ -85,7 +107,8 @@ function render() {
     console.error(e);
     out = `<section class="card"><h2>Something went wrong</h2><pre style="white-space:pre-wrap">${esc(e.stack || e.message)}</pre></section>`;
   }
-  document.getElementById('nav').innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === page ? 'active' : ''}">${l}</a>`).join('');
+  document.getElementById('nav').innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === page ? 'active' : ''}">${l}</a>`).join('')
+    + `<label class="nav-skin">Look<select data-act-change="skin" aria-label="Look">${SKINS.map(([k, l]) => `<option value="${k}" ${k === currentSkin() ? 'selected' : ''}>${l}</option>`).join('')}</select></label>`;
   document.getElementById('clock').innerHTML = clock();
   // Keep the reader's place: refreshing after an action must not move the page.
   const y = window.scrollY;
@@ -554,7 +577,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261209205041');
+        S.world = await import('./world.js?v=20261210201338');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -861,6 +884,10 @@ const changeActions = {
       toast(e.message, 'error');
       render();
     }
+  },
+  skin(el) {
+    applySkin(el.value);
+    try { localStorage.setItem('vb-skin', el.value); } catch {}
   },
   'view-year'(el) {
     S.viewYear = +el.value;

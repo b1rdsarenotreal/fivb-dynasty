@@ -396,4 +396,14 @@ for (const gender of ['men', 'women']) {
   advanceYear(L);
   ok(L.competitions.find(c => c.id === '2001-NL').entrants.slice().sort().join() === pv.entrants.slice().sort().join(), 'the preview field is the real one');
 }
+{
+  // A smaller VNL drops last season's lowest finishers, never the Challenger Cup winner.
+  const L = createLeague(13, 'women');
+  simulate(L, 'year');
+  const win = L.competitions.find(c => c.id === '2000-CC').placements[0];
+  L.settings.nationsLeagueSize = 16; L.settings.followEra = false;
+  advanceYear(L);
+  const nl = L.competitions.find(c => c.id === '2001-NL');
+  ok(nl.entrants.length === 16 && nl.entrants.includes(win), 'smaller VNL keeps the Challenger Cup winner');
+}
 console.log(`ok — ${checks} checks`);

@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210224207';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210224207';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210224207';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210224207';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210224207';
-import { realHost } from './engine/era.js?v=20261210224207';
-import { bindLeague } from './ui.js?v=20261210224207';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210224207';
+} from './engine/league.js?v=20261210224611';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210224611';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210224611';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210224611';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210224611';
+import { realHost } from './engine/era.js?v=20261210224611';
+import { bindLeague } from './ui.js?v=20261210224611';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210224611';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210224207';
+} from './engine/records.js?v=20261210224611';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210224207';
+} from './ui.js?v=20261210224611';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1554,7 +1554,7 @@ export function office(tab = 'tournaments') {
         <div class="opts">
           ${optField('World Cup size', `Host${s.worldCupDefending !== false ? ' + reigning champion' : ''} + ${slotTotal(s.worldCupSlots)} continental places + the rest by world ranking`, num('st-wcsize', s.worldCupSize, 4, 48))}
           ${optField('Olympics size', `Host + ${fd ? `${fd} from the ${s.olympicFeeder.from === 'vwc' ? 'World Cup' : 'World Cup'} + ` : ''}${slotTotal(s.olympicSlots)} continental places + ${lcqPlan(L, 'OG2000').places} from the qualification tournament${+s.olympicRanking ? ` + ${s.olympicRanking} by world ranking` : ''}`, num('st-ogsize', s.olympicsSize, 4, 48))}
-          ${optField(`VNL size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
+          ${optField(`VNL size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 4, 24, 1))}
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>

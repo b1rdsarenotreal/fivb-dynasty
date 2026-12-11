@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210224207';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210224207';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210224207';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210224207';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210224207';
-import { confedStages, genericStages } from './editions.js?v=20261210224207';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210224207';
-import { simulateGame } from './sim.js?v=20261210224207';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210224207';
-import { WORLD } from '../world.js?v=20261210224207';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210224207';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210224611';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210224611';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210224611';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210224611';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210224611';
+import { confedStages, genericStages } from './editions.js?v=20261210224611';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210224611';
+import { simulateGame } from './sim.js?v=20261210224611';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210224611';
+import { WORLD } from '../world.js?v=20261210224611';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210224611';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -430,6 +430,9 @@ function annualMembers(league, al, table) {
   const lastPlace = {};
   const y = league.year;
   for (const c of league.competitions.filter(x => x.year === y - 1 && (x.type === 'nationsleague' || x.type === 'nlgroup'))) c.placements.forEach((code, i) => (lastPlace[code] = (c.division || 1) * 100 + i));
+  // Teams promoted into a division (the Challenger Cup winner) earned their place: a smaller
+  // division drops its lowest finishers, never the newcomers.
+  for (const [d, list] of Object.entries(prev)) for (const code of list) if (lastPlace[code] == null || Math.floor(lastPlace[code] / 100) > +d) lastPlace[code] = +d * 100 - 1;
   for (const d of al.divisions) {
     let m = liveCodes(league, prev[d.div] || []).filter(c => !used.has(c));
     if (m.length > d.size) {

@@ -1,17 +1,17 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, qualWindowPassed, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261210224207';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261210224207';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261210224207';
-import { vnlCities } from './engine/editions.js?v=20261210224207';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261210224207';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261210224207';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261210224207';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261210224207';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261210224207';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261210224207';
-import * as P from './pages.js?v=20261210224207';
+} from './engine/league.js?v=20261210224611';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261210224611';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261210224611';
+import { vnlCities } from './engine/editions.js?v=20261210224611';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261210224611';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261210224611';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261210224611';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261210224611';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261210224611';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261210224611';
+import * as P from './pages.js?v=20261210224611';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -555,7 +555,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261210224207');
+        S.world = await import('./world.js?v=20261210224611');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -623,7 +623,7 @@ const actions = {
     if (wc) L.settings.worldCupSize = Math.max(4, Math.min(48, Math.round(wc)));
     if (og) L.settings.olympicsSize = Math.max(4, Math.min(48, Math.round(og)));
     const nlEl = document.getElementById('st-nl');
-    if (nlEl) L.settings.nationsLeagueSize = Math.round(Math.max(8, Math.min(16, +nlEl.value || 12)) / 4) * 4; // pool weeks need a multiple of four
+    if (nlEl && +nlEl.value) L.settings.nationsLeagueSize = Math.max(4, Math.min(24, Math.round(+nlEl.value))); // weekly pools work for any number
     const lcq = refreshLcq(L);
     const maj = refreshMajors(L);
     toast(`Saved.${lcq ? ` The ${L.year} Olympic Qualification Tournament was updated.` : ''}${maj ? ` The ${L.year} field and format were rebuilt.` : ''}`);

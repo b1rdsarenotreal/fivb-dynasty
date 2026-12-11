@@ -1,5 +1,5 @@
 // Derived history: season summaries, head-to-head, titles and the record book.
-import { winnerOf } from './tournament.js?v=20261210233424';
+import { winnerOf } from './tournament.js?v=20261210234921';
 
 const PLACE_TEXT = ['Champion', 'Runner-up', 'Third', 'Fourth'];
 

@@ -6,7 +6,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
+import { yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -497,6 +497,23 @@ for (const gender of ['men', 'women']) {
       }
       advanceYear(L);
     }
+  }
+}
+{
+  // World Cup ranking places come from the year-end World Ranking of the season before, even if
+  // the field is rebuilt later in the World Cup year.
+  for (const g of ['men', 'women']) {
+    const L = createLeague(51, g);
+    simulate(L, 'year'); advanceYear(L); simulate(L, 'year'); advanceYear(L); // 2002
+    const wc = L.competitions.find(c => c.id === '2002-WC');
+    const notes = L.qualificationNotes.WC2002;
+    const byRank = wc.entrants.filter(c => /World ranking/.test(notes[c] || ''));
+    const order = yearEndOrder(L, 2001).filter(c => !wc.entrants.includes(c) || byRank.includes(c));
+    ok(byRank.length && byRank.every(c => order.indexOf(c) < byRank.length), `${g}: World Cup ranking places from the 2001 year-end ranking`);
+    // Shake up the live ranking, then rebuild the field: the same teams get the ranking places.
+    for (const n of Object.values(L.nations)) n.points = n.wrs = Math.random() * 500;
+    editEvent(L, wc, { size: wc.entrants.length + 2 });
+    ok(byRank.every(c => wc.entrants.includes(c)), `${g}: a rebuilt World Cup field keeps the year-end ranking places`);
   }
 }
 console.log(`ok — ${checks} checks`);

@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210234921';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210234921';
-import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210234921';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210234921';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210234921';
-import { confedStages, genericStages } from './editions.js?v=20261210234921';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210234921';
-import { simulateGame } from './sim.js?v=20261210234921';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210234921';
-import { WORLD } from '../world.js?v=20261210234921';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210234921';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261211000745';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261211000745';
+import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261211000745';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261211000745';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261211000745';
+import { confedStages, genericStages } from './editions.js?v=20261211000745';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261211000745';
+import { simulateGame } from './sim.js?v=20261211000745';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261211000745';
+import { WORLD } from '../world.js?v=20261211000745';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261211000745';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -767,13 +767,13 @@ export function buildConfedChampionship(league, cf, y, table = rankingTable(leag
       lazy = 'cf';
     } else entrants = members.slice(0, Math.min(size, members.length));
   }
-  // The real host plays (it qualifies automatically).
-  const realHost = spec?.host && members.includes(spec.host) ? spec.host : null;
+  // The host you picked; otherwise the real host of that edition (it qualifies automatically);
+  // otherwise one of the leading entrants (or, with no automatic places, named once the
+  // qualifiers have set the field).
+  const chosen = confedHost(league, cf.id, y);
+  const realHost = spec?.host && members.includes(spec.host) && (!chosen || chosen === spec.host) ? spec.host : null;
   if (realHost && !lazy && !entrants.includes(realHost)) entrants = [realHost, ...entrants].slice(0, Math.max(size, 1));
   if (realHost) { league.confedHosts ||= {}; league.confedHosts[`${cf.id}${y}`] ||= realHost; }
-  // The host you picked; otherwise one of the leading entrants (or, with no automatic
-  // places, named once the qualifiers have set the field).
-  const chosen = confedHost(league, cf.id, y);
   if (chosen && !prior && !lazy && members.includes(chosen) && !entrants.includes(chosen)) entrants = [chosen, ...entrants].slice(0, Math.max(size, 1));
   const host = realHost && (entrants.includes(realHost) || lazy) ? realHost : chosen && entrants.includes(chosen) ? chosen : entrants.length ? pick(league, entrants.slice(0, Math.min(8, entrants.length))) : null;
   const city = host && host === spec?.host && spec.city ? spec.city : host ? league.nations[host].city : spec?.city || null;
@@ -816,6 +816,8 @@ export function hostDecisions(league) {
  */
 export function setConfedHost(league, cfId, year, code) {
   league.confedHosts ||= {};
+  const real = continental(league.gender, cfId, year)?.host;
+  if (code === 'auto' && real && league.nations[real]?.confed === cfId && !league.nations[real].defunct) code = real; // the federation keeps the real host
   if (code === 'auto') {
     const last = league.competitions.filter(c => c.type === 'confed' && c.confed === cfId && c.status === 'done').sort((a, b) => b.year - a.year)[0];
     const members = rankingTable(league, cfId).map(n => n.code).filter(c => !league.nations[c].provisional);
@@ -854,9 +856,9 @@ export function buildConfedQual(league, cf, y, table = rankingTable(league).map(
   const last = league.competitions.filter(c => c.type === 'confed' && c.confed === cf.id && c.status === 'done' && c.year < target).sort((a, b) => b.year - a.year)[0];
   const direct = [];
   const directBy = {};
-  // The host takes the first automatic place: the real host of that edition, else the one you picked.
+  // The host takes the first automatic place: the one you picked, else the real host of that edition.
   const realHost = continental(league.gender, cf.id, target)?.host;
-  const chosen = realHost && members.includes(realHost) ? realHost : confedHost(league, cf.id, target);
+  const chosen = confedHost(league, cf.id, target) || (realHost && members.includes(realHost) ? realHost : null);
   if (chosen && members.includes(chosen)) { direct.push(chosen); directBy[chosen] = { by: 'host' }; }
   const autoPlaces = Math.max(plan.direct, direct.length);
   if (last) for (const code of last.placements) {
@@ -1333,6 +1335,15 @@ export function migrateLeague(league) {
   fill(league.settings, defaults);
   league.gender ||= 'men';
   if (league.nations) { refreshAllPoints(league); syncRankHistory(league); } // older saves move to the FIVB World Ranking
+  if (league.nations) {
+    // Hosts you picked that a qualifier, not yet started, left out (an earlier bug let the
+    // edition's real host take the automatic place instead): rebuild that qualifier.
+    for (const q of league.competitions.filter(c => c.type === 'confedqual' && c.status === 'scheduled' && !c.matches.some(m => m.result))) {
+      const year = +String(q.qualifiesFor || '').split('-')[0];
+      const pickedHost = confedHost(league, q.confed, year);
+      if (pickedHost && !(q.direct || []).includes(pickedHost)) setConfedHost(league, q.confed, year, pickedHost);
+    }
+  }
   if (!league.settings.addMacau && league.nations) {
     // Macau joins saves made before it was added.
     league.settings.addMacau = 1;

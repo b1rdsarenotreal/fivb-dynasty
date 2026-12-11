@@ -6,7 +6,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
+import { setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -464,7 +464,9 @@ for (const gender of ['men', 'women']) {
   const nl = L.competitions.find(c => c.id === '2002-NL');
   nl.placements = [...nl.placements.filter(c => c !== 'YUG'), 'YUG'];
   advanceYear(L);
-  ok(L.competitions.find(c => c.id === '2003-CUP-EU-A')?.entrants.includes('SCG'), 'Serbia and Montenegro take relegated Yugoslavia\'s place in League A');
+  const inA = L.competitions.find(c => c.id === '2003-CUP-EU-A')?.entrants.includes('SCG'), inVNL = L.competitions.find(c => c.id === '2003-NL').entrants.includes('SCG');
+  ok(inA || inVNL, 'Serbia and Montenegro take relegated Yugoslavia\'s place (League A, or the VNL if a place opened up)');
+  ok(!L.competitions.some(c => c.type === 'confedcup' && c.year === 2003 && c.division > 0 && c.entrants.includes('SCG')), 'not dropped into a lower league as a new member');
 }
 {
   // VNL preliminary round: 12 matches each, never against the same team twice; hosts in their own pools.
@@ -515,5 +517,20 @@ for (const gender of ['men', 'women']) {
     editEvent(L, wc, { size: wc.entrants.length + 2 });
     ok(byRank.every(c => wc.entrants.includes(c)), `${g}: a rebuilt World Cup field keeps the year-end ranking places`);
   }
+}
+{
+  // A championship host you pick replaces the edition's real host: it takes the automatic place.
+  const L = createLeague(61, 'women');
+  L.settings.confedQual.NC = { size: 10, direct: 4, format: 'playoffs' };
+  refreshConfedQuals(L, ['NC'], { force: true });
+  for (let i = 0; i < 2; i++) { simulate(L, 'year'); advanceYear(L); } // 2002: qualifiers for the 2003 championship
+  const real = continental('women', 'NC', 2003)?.host;
+  const pickHost = rankingTable(L, 'NC').map(n => n.code).find(c => c !== real && c !== 'BRA' && c !== 'USA');
+  setConfedHost(L, 'NC', 2003, pickHost);
+  const q = L.competitions.find(c => c.id === '2002-CQ-NC');
+  ok(q && q.direct.includes(pickHost) && q.directBy[pickHost]?.by === 'host' && !Object.entries(q.directBy).some(([c, v]) => v.by === 'host' && c !== pickHost), 'the picked host has the automatic place, not the real one');
+  simulate(L, 'year'); advanceYear(L);
+  const ch = L.competitions.find(c => c.id === '2003-CF-NC');
+  ok(ch.host === pickHost && ch.entrants.includes(pickHost), 'and hosts the championship');
 }
 console.log(`ok — ${checks} checks`);

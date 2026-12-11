@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210212149';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210212149';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210212149';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210212149';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210212149';
-import { realHost } from './engine/era.js?v=20261210212149';
-import { bindLeague } from './ui.js?v=20261210212149';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210212149';
+} from './engine/league.js?v=20261210222456';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210222456';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210222456';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210222456';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210222456';
+import { realHost } from './engine/era.js?v=20261210222456';
+import { bindLeague } from './ui.js?v=20261210222456';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210222456';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210212149';
+} from './engine/records.js?v=20261210222456';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210212149';
+} from './ui.js?v=20261210222456';
 
 let L, S;
 export function bindViews(league, state) {
@@ -203,7 +203,7 @@ function openingDraws(day) {
 }
 
 // The big outlined letters behind each hero.
-const HERO_MARKS = { nationsleague: 'VNL', olympics: 'OG', worldcup: 'WC', challenger: 'CC', lcq: 'OQT', friendly: 'FR', confedqual: 'Q', confed: 'CH', confedcup: 'NL' };
+const HERO_MARKS = { nationsleague: 'VNL', olympics: 'OLY', worldcup: 'WC', challenger: 'CC', lcq: 'OQT', friendly: 'FR', confedqual: 'Q', confed: 'CH', confedcup: 'NL' };
 function heroMark(c) {
   if (c.type === 'confed' || c.type === 'confedcup' || c.type === 'confedqual') return confedShort(L, c.confed) || HERO_MARKS[c.type];
   return HERO_MARKS[c.type] || '';

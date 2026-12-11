@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210223451';
-import { applyForm, revertForm } from './form.js?v=20261210223451';
-import { vnlPoolHosts } from './editions.js?v=20261210223451';
-import { shuffle } from './rng.js?v=20261210223451';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210224207';
+import { applyForm, revertForm } from './form.js?v=20261210224207';
+import { vnlPoolHosts } from './editions.js?v=20261210224207';
+import { shuffle } from './rng.js?v=20261210224207';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -293,7 +293,7 @@ function finishDraw(league, comp) {
     for (let r = 0; r < maxRounds; r++) {
       perGroup.forEach((rounds, gi) => {
         (rounds[r] || []).forEach(([away, home]) =>
-          newMatch(comp, { away, home, stage: comp.groups[gi].name, group: gi, round: r + 1, day: comp.start + r, venue: groupVenue(gi) }),
+          newMatch(comp, { away, home, stage: comp.groups[gi].name, group: gi, round: r + 1, day: comp.start + r * poolEvery(comp), venue: groupVenue(gi) }),
         );
       });
     }
@@ -934,9 +934,35 @@ function advancePlayoff(league, comp) {
   if (comp.playoff.ties.every(t => t.winner)) finishCompetition(league, comp);
 }
 
+// ---------- rest days ----------
+// The Olympics and the World Cup play every other day (pools and knockouts); the VNL Finals
+// and the continental championships get a day off before the semifinals; VNL weeks give
+// every team one day off (four matches in five days).
+const EVERY_OTHER_DAY = ['worldcup', 'olympics'];
+const SEMI_REST = ['nationsleague', 'confed'];
+/** Days between pool rounds. */
+export function poolEvery(comp, spec = {}) {
+  return spec.every ?? (EVERY_OTHER_DAY.includes(comp.type) ? 2 : 1);
+}
+/** Rest days between knockout rounds (your bracket setting, else the event's usual). */
+export function koRest(comp) {
+  return comp.format.koRest ?? (EVERY_OTHER_DAY.includes(comp.type) ? 1 : 0);
+}
+/** Day of match round r (0-based) in a VNL week of `perWeek` rounds: a day off in the middle. */
+export function weekDayOffset(r, perWeek) {
+  return perWeek >= 3 && r >= Math.ceil(perWeek / 2) ? r + 1 : r;
+}
+
 /** Day a knockout round is played (0 = first round), with any rest days between rounds. */
 export function koRoundDay(comp, i) {
-  return comp.koStart + i * (1 + (comp.format.koRest || 0));
+  const size = comp.koPlan ? comp.koPlan.length * 2 : (comp.koRounds?.[0]?.length || 0) * 2;
+  const rest = koRest(comp);
+  let d = comp.koStart;
+  for (let k = 1; k <= i; k++) {
+    d += 1 + rest;
+    if (!rest && SEMI_REST.includes(comp.type) && size >> k === 4) d += 1; // a day off before the semifinals
+  }
+  return d;
 }
 
 function koVenue(league, comp) {
@@ -1043,7 +1069,7 @@ function advanceTrack(league, comp, key) {
   const last = t.rounds[t.rounds.length - 1].map(id => getMatch(comp, id));
   if (!last.every(m => m.result) || last.some(m => m.place)) return;
   const round = currentMaxRound(comp) + 1;
-  const day = Math.max(...last.map(m => m.day)) + 1 + (comp.format.koRest || 0);
+  const day = Math.max(...last.map(m => m.day)) + 1 + koRest(comp);
   const venue = koVenue(league, comp);
   const add = (away, home, stage, place) => {
     const m = newMatch(comp, { away, home, stage, round, ko: true, day, venue });
@@ -1202,15 +1228,17 @@ function poolFixtures(league, comp, spec, groupIdx, day) {
   const venues = groupIdx.map((gi, k) => stageVenue(league, comp, spec, comp.groups[gi].teams, k, comp.groups[gi].stage ?? 0));
   if (spec.venue === 'poolhost') comp.groupHosts = (comp.groupHosts || []).concat(venues.map(v => v.code));
   const rounds = Math.max(...perGroup.map(r => r.length));
-  let d = day;
+  const every = poolEvery(comp, spec);
+  let d = day, rn = 0;
   for (let l = 0; l < legs; l++) {
     for (let r = 0; r < rounds; r++) {
+      rn++;
       perGroup.forEach((rr, k) => (rr[r] || []).forEach(([a, b]) => {
         const [away, home] = l % 2 ? [b, a] : [a, b];
-        newMatch(comp, { away, home, stage: comp.groups[groupIdx[k]].name, group: groupIdx[k], round: d - day + 1, day: d, venue: venues[k] });
+        newMatch(comp, { away, home, stage: comp.groups[groupIdx[k]].name, group: groupIdx[k], round: rn, day: d, venue: venues[k] });
       }));
       last = d;
-      d++;
+      d += every;
     }
     if (legs > 1) d += 1;
   }
@@ -1271,8 +1299,8 @@ function weekFixtures(league, comp, spec, gi, day) {
       const venue = spec.venue === 'host' && comp.host ? { code: comp.host, city: comp.city } : set ? { code: set.code, city: set.city } : { code: host, city: league.nations[host].city };
       rr.forEach((pairs, r) => pairs.forEach(([a, b]) => {
         met.add(key(a, b));
-        newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: day + w * (spec.every || 7) + r, venue });
-        last = Math.max(last, day + w * (spec.every || 7) + r);
+        newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: day + w * (spec.every || 7) + weekDayOffset(r, rr.length), venue });
+        last = Math.max(last, day + w * (spec.every || 7) + weekDayOffset(r, rr.length));
       }));
     });
   }
@@ -1414,15 +1442,27 @@ function stageProgress(league, comp) {
   if (spec.type !== 'ko' && !comp.matches.some(m => !m.result)) stageProgress(league, comp);
 }
 
+/** Rough last day of an event not yet finished (for calendars before it is drawn). */
+export function plannedEnd(comp) {
+  if (comp.format.stages) return comp.start + stagedSpan(comp);
+  if (comp.type === 'nationsleague') return comp.start + 30;
+  const n = comp.fieldSize || comp.entrants?.length || 8;
+  const g = comp.format.groups || 0;
+  const ko = Math.log2(comp.format.koSize || 2);
+  const pools = g ? (Math.max(2, Math.ceil(n / g)) - 1) * poolEvery(comp) + 2 : 0;
+  return comp.start + pools + Math.max(0, ko - 1) * (1 + koRest(comp));
+}
+
 /** Total days a staged event lasts (rough, for calendars before it is drawn). */
 export function stagedSpan(comp) {
   const st = comp.format.stages || [];
+  const n = comp.fieldSize || comp.entrants?.length || 8;
   let d = 0;
   for (const s of st) {
     if (s.type === 'weeks') d += (s.weeks || 3) * 7;
-    else if (s.type === 'ko') d += 3;
+    else if (s.type === 'ko') { const r = Math.ceil(Math.log2(Math.max(2, s.teams || s.size || 8))); d += r + (r - 1) * koRest(comp) + 1; }
     else if (s.venue === 'homeaway') d += 7 * ((s.legs || 4) / 2) * 3;
-    else d += (s.legs || 1) * 6 + 1;
+    else { const per = Math.max(2, Math.ceil(n / (s.pools || 1))); d += (s.legs || 1) * (per - 1) * poolEvery(comp, s) + 1; }
   }
   return d;
 }

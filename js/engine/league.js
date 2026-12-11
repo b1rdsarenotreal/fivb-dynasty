@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210223451';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210223451';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210223451';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210223451';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210223451';
-import { confedStages, genericStages } from './editions.js?v=20261210223451';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210223451';
-import { simulateGame } from './sim.js?v=20261210223451';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210223451';
-import { WORLD } from '../world.js?v=20261210223451';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210223451';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210224207';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210224207';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210224207';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210224207';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210224207';
+import { confedStages, genericStages } from './editions.js?v=20261210224207';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210224207';
+import { simulateGame } from './sim.js?v=20261210224207';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210224207';
+import { WORLD } from '../world.js?v=20261210224207';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210224207';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1670,6 +1670,16 @@ export function advanceYear(league) {
   applyInactivity(league, league.year);
   refreshAllPoints(league);
   generateYear(league);
+}
+
+/** For next season's preview: the moves already decided this season (VNL relegation and the
+ *  Challenger Cup winner once played; the continental leagues once they've all finished). */
+export function decidedMoves(league) {
+  const y = league.year;
+  const before = (league.nlDivs?.[1] || league.nationsLeagueCore || []).slice();
+  moveAnnualDivisions(league, y);
+  const cups = league.competitions.filter(c => c.type === 'confedcup' && c.year === y);
+  if (league.settings.cups && cups.length && cups.every(c => c.status === 'done')) cupTransition(league, y, league.nlDivs?.[1] || [], before);
 }
 
 /**

@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210223451';
-import { rankingTable } from './engine/rankings.js?v=20261210223451';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261210223451';
-import { winProbability } from './engine/sim.js?v=20261210223451';
-import { formatTime } from './engine/time.js?v=20261210223451';
-import { FLAGS } from './flags.js?v=20261210223451';
-import { WORLD_FLAGS } from './world.js?v=20261210223451';
-import { setScores } from './engine/sim.js?v=20261210223451';
+import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210224207';
+import { rankingTable } from './engine/rankings.js?v=20261210224207';
+import { winnerOf, koRoundDay, stagedSpan, plannedEnd } from './engine/tournament.js?v=20261210224207';
+import { winProbability } from './engine/sim.js?v=20261210224207';
+import { formatTime } from './engine/time.js?v=20261210224207';
+import { FLAGS } from './flags.js?v=20261210224207';
+import { WORLD_FLAGS } from './world.js?v=20261210224207';
+import { setScores } from './engine/sim.js?v=20261210224207';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -326,7 +326,7 @@ export function timeline(year, comps, today, { month = null } = {}) {
     const days = c.matches.map(m => m.day);
     const a = days.length ? Math.min(...days) : c.start;
     let b = days.length ? Math.max(...days) : c.start;
-    if (c.status !== 'done') b = Math.max(b, c.format.stages ? c.start + stagedSpan(c) : c.type === 'nationsleague' ? c.start + 30 : c.start + (c.format.groups ? 3 + Math.log2(c.format.koSize || 2) : Math.log2(c.format.koSize || 2) - 1));
+    if (c.status !== 'done') b = Math.max(b, plannedEnd(c));
     return [a, Math.round(b)];
   };
   const ev = comps.map(c => { const [a, b] = span(c); return { c, a, b, ec: EVENT_COLORS[c.type] || '#555' }; });

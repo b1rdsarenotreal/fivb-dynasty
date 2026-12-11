@@ -5,7 +5,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
+import { decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -366,5 +366,34 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year');
   ok(cc.entrants.length === 8 && !cc.entrants.includes('MAC'), 'host not entered automatically');
   ok(cc.matches.length && cc.matches.every(m => m.venue.city === 'Macau'), 'still played in the host city');
+}
+{
+  // Rest days: Olympics and World Cup every other day, VNL weeks 4 matches in 5 days, a day off before the VNL semifinals.
+  const L = createLeague(8, 'men');
+  for (let y = 2000; y < 2003; y++) { simulate(L, 'year'); if (y < 2002) advanceYear(L); }
+  const gaps = (c, t) => { const d = c.matches.filter(m => m.home === t || m.away === t).map(m => m.day).sort((a, b) => a - b); return d.slice(1).map((x, i) => x - d[i]); };
+  for (const id of ['2000-OG', '2002-WC']) {
+    const c = L.competitions.find(x => x.id === id);
+    ok(c.entrants.every(t => gaps(c, t).every(g => g >= 2)), `${id}: every team rests a day between matches`);
+  }
+  const nl = L.competitions.find(c => c.id === '2002-NL');
+  const weekDays = nl.matches.filter(m => /^Week 1/.test(m.stage)).map(m => m.day);
+  ok(new Set(weekDays).size === 4 && Math.max(...weekDays) - Math.min(...weekDays) === 4, 'VNL week: four match days in five');
+  const sf = nl.matches.filter(m => m.stage === 'Semifinal'), qf = nl.matches.filter(m => m.stage === 'Quarterfinal');
+  ok(sf.length && sf[0].day - Math.max(...qf.map(m => m.day)) === 2, 'a day off before the VNL semifinals');
+}
+{
+  // Next season's preview, once the season is played: the Challenger Cup winner is in next year's VNL.
+  const L = createLeague(12, 'men');
+  simulate(L, 'year');
+  const PL = JSON.parse(JSON.stringify(L));
+  decidedMoves(PL); PL.year++; generateYear(PL);
+  const win = L.competitions.find(c => c.id === '2000-CC').placements[0];
+  const nl = L.competitions.find(c => c.id === '2000-NL');
+  const down = nl.placements[nl.placements.length - 1];
+  const pv = PL.competitions.find(c => c.id === '2001-NL');
+  ok(pv.entrants.includes(win) && pv.entrants.length === 18 && (win === down || !pv.entrants.includes(down)), 'preview VNL: Challenger Cup winner up, last place down');
+  advanceYear(L);
+  ok(L.competitions.find(c => c.id === '2001-NL').entrants.slice().sort().join() === pv.entrants.slice().sort().join(), 'the preview field is the real one');
 }
 console.log(`ok — ${checks} checks`);

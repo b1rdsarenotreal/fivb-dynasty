@@ -1,23 +1,23 @@
 // Page views for the federation. Each returns an HTML string for #app.
-import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
+import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210223451';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210223451';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210223451';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210223451';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210223451';
-import { realHost } from './engine/era.js?v=20261210223451';
-import { bindLeague } from './ui.js?v=20261210223451';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210223451';
+} from './engine/league.js?v=20261210224207';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210224207';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210224207';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210224207';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210224207';
+import { realHost } from './engine/era.js?v=20261210224207';
+import { bindLeague } from './ui.js?v=20261210224207';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210224207';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210223451';
+} from './engine/records.js?v=20261210224207';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210223451';
+} from './ui.js?v=20261210224207';
 
 let L, S;
 export function bindViews(league, state) {
@@ -34,6 +34,7 @@ function previewLeague() {
   if (previewCache && previewCache.of === L && previewCache.year === L.year) return previewCache.league;
   const real = L;
   const PL = JSON.parse(JSON.stringify(real));
+  try { decidedMoves(PL); } catch (e) { console.warn('preview moves', e); }
   PL.year = real.year + 1;
   PL.log = [];
   try { generateYear(PL); } catch (e) { console.warn('preview', e); }
@@ -45,7 +46,10 @@ function previewLeague() {
     let fixed = false;
     if (c.type === 'olympics' || c.type === 'worldcup') { const key = (c.type === 'worldcup' ? 'WC' : 'OG') + y; fixed = !!(real.hosts[key] || realHost(g, key)); }
     else if (c.type === 'confed') fixed = !!(continentalSpec(g, c.confed, y)?.host || confedHost(real, c.confed, y));
-    else if (c.type === 'nationsleague') { fixed = true; if (!annualSpec(g, y)?.divisions?.[0]?.finalsHost) { c.finalsCity = null; c.finalsTbd = true; } }
+    else if (c.type === 'nationsleague') {
+      fixed = true;
+      const cc = real.competitions.find(x => x.id === `${real.year}-CC`), nl = real.competitions.find(x => x.id === `${real.year}-NL`);
+      if ((cc && cc.status !== 'done') || (nl && nl.status !== 'done')) c.previewNote = `Not final yet: ${real.year}'s last-placed VNL team goes down and the ${real.year} Challenger Cup winner comes up once both are played.`; if (!annualSpec(g, y)?.divisions?.[0]?.finalsHost) { c.finalsCity = null; c.finalsTbd = true; } }
     else if (c.type === 'challenger') fixed = !!(c.host && c.realCity);
     if (real.plans?.[c.id]) c.planned = true;
     if (real.plans?.[c.id]?.hosts?.length) fixed = true;
@@ -85,7 +89,7 @@ function eventSpan(c) {
   const days = c.matches.map(m => m.day);
   const a = days.length ? Math.min(...days) : c.start;
   let b = days.length ? Math.max(...days) : c.start;
-  if (c.status !== 'done') b = Math.max(b, isStaged(c) ? c.start + stagedSpan(c) : c.type === 'nationsleague' ? c.start + 30 : c.start + (c.format.groups ? 3 + Math.log2(c.format.koSize || 2) : Math.log2(c.format.koSize || 2) - 1));
+  if (c.status !== 'done') b = Math.max(b, plannedEnd(c));
   return [a, b];
 }
 function eventDates(c) {
@@ -708,7 +712,7 @@ function compOverview(c) {
   const placings = c.status === 'done' ? `<section class="card"><h2>Final standings</h2><div class="table-wrap"><table><thead><tr><th>Pos.</th><th>Nation</th><th class="num">W-L</th><th class="num">Sets</th><th>Reached</th>${isQual(c) ? '' : '<th class="num">Ranking bonus</th>'}${c.qualifiesFor && !isQual(c) ? '<th></th>' : ''}</tr></thead><tbody>
     ${c.placements.map((code, i) => { const r = record(playedGames(L, (cc, m) => cc === c && (m.away === code || m.home === code)), code); return `<tr class="${(isQual(c) || c.type === 'confedcup') && c.qualified?.includes(code) ? 'gold-row' : ''} ${c.type === 'confedcup' && (c.relegated || c.placements.slice(-c.down || c.placements.length)).includes(code) && c.down ? 'releg' : ''}"><td class="pos">${i < 3 && !isQual(c) ? ['🥇', '🥈', '🥉'][i] : i + 1}</td><td>${team(code)}</td><td class="num">${r.w}-${r.l}</td><td class="num">${r.rf}-${r.ra}</td><td>${esc(finishText(c, code))}</td>${isQual(c) ? '' : `<td class="num">${c.bonus[code] ? '+' + c.bonus[code] : ''}</td>`}${c.qualifiesFor && !isQual(c) ? `<td>${qualTag(c, code)}</td>` : ''}</tr>`; }).join('')}
   </tbody></table></div></section>` : '';
-  const entrants = !c.entrants.length ? `<section class="card"><h2>Field</h2><p class="muted">${c.lazy === 'lcq' ? 'Set once the confederation championships finish.' : c.lazy === 'cc' ? 'Set once the Continental Nations Leagues finish: the top of each League A.' : 'Set once the qualifiers finish.'}</p></section>` : `<section class="card"><h2>${c.status === 'scheduled' ? 'Entered nations' : 'Participating nations'}</h2>${c.status === 'scheduled' ? `<p class="small muted">${c.draw ? 'The draw is ready: run it on the Draw tab, or it is completed automatically on opening day.' : `The draw is prepared when this is the next event on the calendar (${dayLabel(c.year, c.start)}).`}</p>` : ''}<div class="flag-grid">${c.entrants.map(code => `<a class="fcell" href="#nation-${code}">${flag(code, 48)}<b>${esc(N(code).name)}</b><small>#${worldRank(code)}${notes[code] ? ` · ${esc(notes[code])}` : ''}</small></a>`).join('')}</div></section>`;
+  const entrants = !c.entrants.length ? `<section class="card"><h2>Field</h2><p class="muted">${c.lazy === 'lcq' ? 'Set once the confederation championships finish.' : c.lazy === 'cc' ? 'Set once the Continental Nations Leagues finish: the top of each League A.' : 'Set once the qualifiers finish.'}</p></section>` : `<section class="card"><h2>${c.status === 'scheduled' ? 'Entered nations' : 'Participating nations'}</h2>${c.previewNote ? `<p class="small hint">${esc(c.previewNote)}</p>` : ''}${c.status === 'scheduled' ? `<p class="small muted">${c.draw ? 'The draw is ready: run it on the Draw tab, or it is completed automatically on opening day.' : `The draw is prepared when this is the next event on the calendar (${dayLabel(c.year, c.start)}).`}</p>` : ''}<div class="flag-grid">${c.entrants.map(code => `<a class="fcell" href="#nation-${code}">${flag(code, 48)}<b>${esc(N(code).name)}</b><small>#${worldRank(code)}${notes[code] ? ` · ${esc(notes[code])}` : ''}</small></a>`).join('')}</div></section>`;
   const venues = (c.type === 'nationsleague' || c.type === 'nlgroup') && isStaged(c)
     ? `<section class="card"><h2>Venues</h2><div class="venues">${c.host ? `<div class="venue"><small>All matches</small><span>${flag(c.host, 24)} ${esc(c.city)}</span></div>` : '<div class="venue"><small>Preliminary round</small><span>Home venues of the teams (each week or weekend)</span></div>'}<div class="venue gold"><small>Finals</small><span>${c.finalsHost || c.finalsVenueCode ? flag(c.finalsHost || c.finalsVenueCode, 24) : ''} ${esc(c.finalsCity || '')}</span></div></div></section>`
     : c.type === 'nationsleague' && c.poolHosts
@@ -1182,7 +1186,7 @@ function bracketBuilder(c) {
       <div class="bb-grid">${pairs.map((p, i) => `<div class="bb-game"><b>Game ${i + 1}</b><span>${esc(sourceLabel(p[0], c))}</span><span class="muted small">v</span><span>${esc(sourceLabel(p[1], c))}</span></div>`).join('')}</div>`}
     <div class="form-grid" style="margin-top:12px">
       ${nl ? '' : `<label class="field">Knockout starts<select id="bb-gap">${[1, 2, 3, 4, 5, 7].map(d => `<option value="${d}" ${(f.koGap || 2) === d ? 'selected' : ''}>${d === 1 ? 'the day after the groups' : `${d} days after the groups`}</option>`).join('')}</select></label>`}
-      <label class="field">Between rounds<select id="bb-rest">${[0, 1, 2].map(d => `<option value="${d}" ${(f.koRest || 0) === d ? 'selected' : ''}>${d === 0 ? 'Play on consecutive days' : `${d} rest day${d > 1 ? 's' : ''}`}</option>`).join('')}</select></label>
+      <label class="field">Between rounds<select id="bb-rest">${[0, 1, 2].map(d => `<option value="${d}" ${koRest(c) === d ? 'selected' : ''}>${d === 0 ? `Play on consecutive days${['nationsleague', 'confed'].includes(c.type) ? ' (a day off before the semifinals)' : ''}` : `${d} rest day${d > 1 ? 's' : ''}`}</option>`).join('')}</select></label>
     </div>
     <div class="row" style="margin-top:12px"><button class="btn primary" data-act="bb-save" data-comp="${c.id}">Save bracket</button>${custom ? `<button class="btn" data-act="bb-mode" data-comp="${c.id}" data-mode="standard">Reset to standard</button>` : ''}</div></section>`;
 }

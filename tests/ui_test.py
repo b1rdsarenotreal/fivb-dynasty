@@ -52,6 +52,9 @@ with sync_playwright() as p:
     pg.wait_for_selector(".feature")
     assert "2000" in pg.inner_text(".clock")
     shot(pg, "01-overview-2000", False)
+    # Season calendar: month cards pick the month shown below
+    go(pg, "competitions"); pg.click(".cal-m[data-m='7']"); pg.wait_for_timeout(200)
+    assert "August" in pg.inner_text(".cal-detail h3"), pg.inner_text(".cal-detail h3")
     # Next season's events, a year early (preview)
     go(pg, "competitions"); pg.select_option("[data-act-change=view-year]", "2001"); pg.wait_for_timeout(300)
     pv = pg.evaluate("() => [...new Set([...document.querySelectorAll('a[href^=\"#c-2001\"]')].map(a => a.getAttribute('href').slice(3)))]")

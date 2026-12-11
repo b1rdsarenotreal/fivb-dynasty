@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210202859';
-import { rankingTable } from './engine/rankings.js?v=20261210202859';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261210202859';
-import { winProbability } from './engine/sim.js?v=20261210202859';
-import { formatTime } from './engine/time.js?v=20261210202859';
-import { FLAGS } from './flags.js?v=20261210202859';
-import { WORLD_FLAGS } from './world.js?v=20261210202859';
-import { setScores } from './engine/sim.js?v=20261210202859';
+import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210204118';
+import { rankingTable } from './engine/rankings.js?v=20261210204118';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261210204118';
+import { winProbability } from './engine/sim.js?v=20261210204118';
+import { formatTime } from './engine/time.js?v=20261210204118';
+import { FLAGS } from './flags.js?v=20261210204118';
+import { WORLD_FLAGS } from './world.js?v=20261210204118';
+import { setScores } from './engine/sim.js?v=20261210204118';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -312,20 +312,91 @@ export function trophy(type, size = 44) {
 }
 
 // ---------- calendar timeline ----------
-export function timeline(year, comps, today) {
-  const from = 1, to = 366; // the whole year (qualifiers in January, World Cup and Olympic qualifying late in the year)
-  const span = to - from;
-  const pos = d => Math.max(0, Math.min(100, ((d - from) / span) * 100));
-  const months = [['Jan', 1], ['Feb', 32], ['Mar', 60], ['Apr', 91], ['May', 121], ['Jun', 152], ['Jul', 182], ['Aug', 213], ['Sep', 244], ['Oct', 274], ['Nov', 305], ['Dec', 335]];
-  const rows = comps.map(c => {
+/**
+ * The season calendar: month cards across the top (events, busy days, today), a timeline below
+ * in the same columns (global events, continental events, one row per confederation's Nations
+ * League), and the chosen month's events in a strip at the bottom.
+ */
+export function timeline(year, comps, today, { month = null } = {}) {
+  const yLen = (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / 864e5;
+  const pos = d => Math.max(0, Math.min(100, ((d - 1) / yLen) * 100));
+  const mStart = m => Math.round((Date.UTC(year, m, 1) - Date.UTC(year, 0, 0)) / 864e5);
+  const MN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const span = c => {
     const days = c.matches.map(m => m.day);
     const a = days.length ? Math.min(...days) : c.start;
     let b = days.length ? Math.max(...days) : c.start;
     if (c.status !== 'done') b = Math.max(b, c.format.stages ? c.start + stagedSpan(c) : c.type === 'nationsleague' ? c.start + 30 : c.start + (c.format.groups ? 3 + Math.log2(c.format.koSize || 2) : Math.log2(c.format.koSize || 2) - 1));
-    return `<div class="tl-row"><a class="tl-name" href="#c-${c.id}">${esc(c.type === 'ccqual' ? 'CC Qual. ' + cfShort(c) : c.short)}</a><div class="tl-track"><a class="tl-bar ${c.status}" href="#c-${c.id}" style="left:${pos(a)}%;width:${Math.max(2, pos(b + 1) - pos(a))}%;--ec:${EVENT_COLORS[c.type]}" title="${esc(c.name)}">${c.host ? flag(c.host, 16) : ''}<span>${esc(c.host ? c.city : c.type === 'nationsleague' || c.type === 'nlgroup' ? `Finals: ${c.finalsCity || ''}` : '')}</span></a></div></div>`;
+    return [a, Math.round(b)];
+  };
+  const ev = comps.map(c => { const [a, b] = span(c); return { c, a, b, ec: EVENT_COLORS[c.type] || '#555' }; });
+  const curM = today != null ? new Date(Date.UTC(year, 0, today)).getUTCMonth() : -1;
+  const firstBusy = MN.findIndex((_, m) => ev.some(e => e.a <= mStart(m + 1) - 1 && e.b >= mStart(m)));
+  const sel = month != null ? month : curM >= 0 ? curM : Math.max(0, firstBusy);
+  const colStyle = m => `left:${pos(mStart(m))}%;width:${pos(mStart(m + 1)) - pos(mStart(m))}%`;
+  const state = m => (m < curM ? 'past' : m === curM ? 'now' : '');
+  // Month cards.
+  const cards = MN.map((name, m) => {
+    const a = mStart(m), b = mStart(m + 1) - 1;
+    const es = ev.filter(e => e.a <= b && e.b >= a).sort((x, y) => x.a - y.a);
+    const busy = new Map();
+    es.forEach(e => { for (let d = Math.max(a, e.a); d <= Math.min(b, e.b); d++) if (!busy.has(d)) busy.set(d, e.ec); });
+    return `<button class="cal-m ${state(m)} ${m === sel ? 'sel' : ''}" style="${colStyle(m)}" data-act="cal-month" data-m="${m}" data-y="${year}" title="${name}: ${es.length} event${es.length === 1 ? '' : 's'}">
+      <b>${name.slice(0, 3)}${es.length ? `<small>${es.length}</small>` : ''}</b>
+      <span class="cal-pills">${es.slice(0, 8).map(e => `<i style="--ec:${e.ec}"></i>`).join('') || '<em>—</em>'}</span>
+      <span class="cal-dots">${Array.from({ length: b - a + 1 }, (_, i) => `<i class="${a + i === today ? 't' : busy.has(a + i) ? 'on' : ''}"${busy.has(a + i) ? ` style="--ec:${busy.get(a + i)}"` : ''}></i>`).join('')}</span></button>`;
   }).join('');
-  const now = today != null && today >= from && today <= to ? `<span class="tl-now" style="left:${pos(today)}%"><b>${dayLabel(year, today, { weekday: false })}</b></span>` : '';
-  return `<div class="timeline"><div class="tl-row tl-head"><span></span><div class="tl-track">${months.map(([m, d]) => `<span class="tl-month" style="left:${pos(d)}%">${m}</span>`).join('')}${now}</div></div>${rows}</div>`;
+  // Timeline rows.
+  const barW = e => Math.max(1.6, pos(e.b + 1) - pos(e.a));
+  const bar = (e, inner) => `<a class="cal-bar ${e.c.status}" href="#c-${e.c.id}" style="left:${pos(e.a)}%;width:${barW(e)}%;--ec:${e.ec}" title="${esc(e.c.name)} · ${dayLabel(year, e.a, { weekday: false })} – ${dayLabel(year, e.b, { weekday: false })}">${e.c.status === 'active' ? '<span class="cal-live">Live</span>' : ''}${inner}</a>`;
+  const lab = (a, b, txt) => (pos(b + 1) > 80
+    ? `<span class="cal-lab left" style="right:calc(${100 - pos(a)}% + 8px)">${txt}</span>`
+    : `<span class="cal-lab" style="left:calc(${pos(a)}% + max(${Math.max(1.6, pos(b + 1) - pos(a))}%, 24px) + 8px)">${txt}</span>`);
+  const dates = (a, b) => `${dayLabel(year, a, { weekday: false })} – ${dayLabel(year, b, { weekday: false })}`;
+  const place = c => (c.host ? esc(c.city || '') : c.type === 'nationsleague' ? (c.finalsCity ? `Finals: ${esc(c.finalsCity)}` : '') : '');
+  const single = e => `<a class="cal-name" href="#c-${e.c.id}" style="--ec:${e.ec}"><i></i>${esc(e.c.type === 'ccqual' ? 'CC Qual. ' + cfShort(e.c) : e.c.short)}</a>
+    <div class="cal-track">${bar(e, e.c.host ? flag(e.c.host, 16) : '')}${lab(e.a, e.b, `${place(e.c) ? `<b>${place(e.c)}</b>` : ''}${dates(e.a, e.b)}`)}</div>`;
+  const GLOBAL = ['nationsleague', 'challenger', 'olympics', 'worldcup', 'lcq', 'vwc', 'gcc'];
+  const glob = ev.filter(e => GLOBAL.includes(e.c.type));
+  const leagues = ev.filter(e => e.c.type === 'confedcup');
+  const cont = ev.filter(e => !GLOBAL.includes(e.c.type) && e.c.type !== 'confedcup' && e.c.type !== 'friendly');
+  const other = ev.filter(e => e.c.type === 'friendly');
+  const byCf = {};
+  leagues.forEach(e => (byCf[e.c.confed] ||= []).push(e));
+  const LET = 'ABCDEFGHIJ';
+  const nlRows = Object.entries(byCf).map(([cf, es]) => {
+    es.sort((x, y) => x.c.division - y.c.division);
+    const a = Math.min(...es.map(e => e.a)), b = Math.max(...es.map(e => e.b));
+    return `<a class="cal-name" href="#family-confedcup-${cf}" style="--ec:${es[0].ec}"><i></i>${esc(cfShort(es[0].c))} Nations League</a>
+      <div class="cal-track">${es.map(e => bar(e, `<span class="cal-let">${LET[e.c.division] || '?'}</span>`)).join('')}${lab(a, b, `<b>League${es.length > 1 ? 's' : ''} ${es.map(e => LET[e.c.division]).join(', ')}</b>${dates(a, b)}`)}</div>`;
+  }).join('');
+  const group = (title, rows) => (rows ? `<h4 class="cal-group">${title}</h4>${rows}` : '');
+  const nowLine = today != null ? `<div class="cal-now" style="left:${pos(today)}%"><b>Today · ${dayLabel(year, today, { weekday: false })}</b></div>` : '';
+  // The chosen month.
+  const a = mStart(sel), b = mStart(sel + 1) - 1;
+  const inMonth = ev.filter(e => e.a <= b && e.b >= a).sort((x, y) => x.a - y.a);
+  const pill = e => `<a class="cal-ev ${e.c.status === 'active' ? 'live' : e.c.status}" href="#c-${e.c.id}" style="--ec:${e.ec}">${e.c.host ? flag(e.c.host, 18) : ''}<span>${esc(e.c.short)}</span><em>${dateRange(year, e.a, e.b)}</em></a>`;
+  return `<div class="cal">
+    <div class="cal-legend"><span><i class="up"></i>Upcoming</span><span><i class="live"></i>Live</span><span><i class="done"></i>Played</span></div>
+    <div class="cal-grid">
+      <div class="cal-months">${cards}</div>
+      <div class="cal-body">
+        <div class="cal-cols">${MN.map((_, m) => `<span class="${state(m)} ${m === sel ? 'sel' : ''}" style="${colStyle(m)}"></span>`).join('')}${nowLine}</div>
+        <div class="cal-rows">
+          ${group('Global', glob.map(single).join(''))}
+          ${group('Continental', cont.map(single).join(''))}
+          ${group('Continental Nations Leagues', nlRows)}
+          ${group('Other', other.map(single).join(''))}
+        </div>
+      </div>
+    </div>
+    <div class="cal-detail"><h3>${MN[sel]}<small>${inMonth.length ? `${inMonth.length} event${inMonth.length === 1 ? '' : 's'}` : 'No events'}${sel === curM ? ' · this month' : ''}</small></h3>
+      <div class="cal-list">${inMonth.map(pill).join('') || '<p class="muted small">Nothing on the calendar this month.</p>'}</div></div>
+  </div>`;
+}
+function dateRange(year, a, b) {
+  const da = dayDate(year, a), db = dayDate(year, b);
+  return a === b ? `${da.dom} ${da.mon}` : da.mon === db.mon ? `${da.dom}–${db.dom} ${da.mon}` : `${da.dom} ${da.mon} – ${db.dom} ${db.mon}`;
 }
 
 export function dateBlock(year, day) {

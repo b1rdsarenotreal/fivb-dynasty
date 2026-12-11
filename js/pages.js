@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210202859';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210202859';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210202859';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210202859';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210202859';
-import { realHost } from './engine/era.js?v=20261210202859';
-import { bindLeague } from './ui.js?v=20261210202859';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210202859';
+} from './engine/league.js?v=20261210204118';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210204118';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210204118';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210204118';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210204118';
+import { realHost } from './engine/era.js?v=20261210204118';
+import { bindLeague } from './ui.js?v=20261210204118';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210204118';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210202859';
+} from './engine/records.js?v=20261210204118';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210202859';
+} from './ui.js?v=20261210204118';
 
 let L, S;
 export function bindViews(league, state) {
@@ -361,7 +361,7 @@ export function competitions() {
   <div class="page-head"><h1>Competitions</h1><span class="sub">The FIVB international calendar · ${L.gender === 'women' ? "Women's" : "Men's"} national teams</span></div>
   <section class="card">
     <div class="card-head"><h2>${y} calendar</h2><span class="muted">${esc(yearPhase(y))}</span><span class="more"><select data-act-change="view-year" aria-label="Year">${years.map(v => `<option value="${v}" ${v === y ? 'selected' : ''}>${v}${v === nextYr ? ' · preview' : ''}</option>`).join('')}</select></span></div>
-    ${timeline(y, comps, nd)}
+    ${timeline(y, comps, nd, { month: S.calMonth?.[y] ?? null })}
     <div class="ed-list">${comps.map(c => `<a class="ed" href="#c-${c.id}" style="--ec:${EVENT_COLORS[c.type]}">${trophy(c.type, 30)}<span class="ed-main"><b>${esc(c.name)}</b><small>${hostLine(c)} · ${eventDates(c)}</small></span>${c.status === 'done' ? `<span class="ed-champ">${team(c.placements[0], { link: false })}</span>` : statusBadge(c)}</a>`).join('')}</div>
   </section>
   <div class="fam-grid">${FAMILIES.filter(f => !f.qual && !f.hidden).map(f => familyCard(f)).join('')}</div>

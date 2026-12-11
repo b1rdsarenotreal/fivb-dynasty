@@ -51,7 +51,7 @@ export const VB_NATIONS = [
   ['TUR', 'Türkiye', 'EU', '1990:58 2010:68 2023:77 2025:77', '1990:58 2003:77 2010:82 2012:83 2017:85 2019:87 2021:86 2023:94 2024:91 2025:93', { city: 'Istanbul' }],
   ['ROU', 'Romania', 'EU', '1990:71 2000:60 2020:56', '1990:72 2000:62 2020:54', { city: 'Bucharest' }],
   ['POR', 'Portugal', 'EU', '1990:60 2005:70 2020:64', '1990:46', { city: 'Lisbon' }],
-  ['GBR', 'Great Britain', 'EU', '1990:50 2012:56 2020:48', '1990:46 2012:52 2020:44', { city: 'London' }],
+  ['GBR', 'Great Britain', 'EU', '2006:50 2012:56 2020:48', '2006:46 2012:52 2020:44', { city: 'London', from: 2006, joinText: 'England, Scotland, Wales and Northern Ireland formed a combined Great Britain team' }],
   ['AUT', 'Austria', 'EU', '1990:54 2020:58', '1990:48', { city: 'Vienna' }],
   ['SUI', 'Switzerland', 'EU', '1990:50', '1990:50 2020:56', { city: 'Zurich' }],
   ['HUN', 'Hungary', 'EU', '1990:58 2020:56', '1990:66 2000:56 2020:58', { city: 'Budapest' }],
@@ -76,19 +76,19 @@ export const VB_NATIONS = [
   ['TPE', 'Chinese Taipei', 'AS', '1990:58 2020:56', '1990:66 2010:68 2020:62', { city: 'Taipei' }],
   ['THA', 'Thailand', 'AS', '1990:52 2020:56', '1990:58 2009:78 2012:80 2019:78 2024:74 2025:76', { city: 'Bangkok' }],
   ['KAZ', 'Kazakhstan', 'AS', '1993:55 2020:56', '1993:66 2008:74 2016:64 2020:58', { from: 1993 }],
-  ['IRI', 'Iran', 'AS', '1990:55 2004:64 2011:78 2014:86 2016:84 2018:83 2024:76', '1990:44 2020:50'],
-  ['QAT', 'Qatar', 'AS', '1990:45 2010:58 2023:68 2025:70', '1990:30'],
+  ['IRI', 'Iran', 'AS', '1990:55 2004:64 2011:78 2014:86 2016:84 2018:83 2024:76', '2007:40 2020:50', { start: { women: 2007 } }],
+  ['QAT', 'Qatar', 'AS', '1990:45 2010:58 2023:68 2025:70', '2022:28', { start: { women: 2022 } }],
   ['AUS', 'Australia', 'AS', '1990:58 2000:72 2007:74 2014:72 2024:62', '1990:55 2000:62 2020:54', { city: 'Sydney' }],
   ['NZL', 'New Zealand', 'AS', '1990:44', '1990:42'],
   ['IND', 'India', 'AS', '1990:62 2020:60', '1990:50'],
-  ['PAK', 'Pakistan', 'AS', '1990:55 2020:60', '1990:32'],
+  ['PAK', 'Pakistan', 'AS', '1990:55 2020:60', '2024:30', { start: { women: 2024 } }],
   ['VIE', 'Vietnam', 'AS', '1990:48', '1990:50 2024:64'],
   ['PHI', 'Philippines', 'AS', '1990:46 2025:54', '1990:50 2025:56', { city: 'Manila' }],
   ['INA', 'Indonesia', 'AS', '1990:52 2024:56', '1990:46 2024:52', { city: 'Jakarta' }],
   ['HKG', 'Hong Kong', 'AS', '1990:44', '1990:48'],
-  ['KSA', 'Saudi Arabia', 'AS', '1990:50', '1990:28'],
-  ['UAE', 'United Arab Emirates', 'AS', '1990:46', '1990:26'],
-  ['BRN', 'Bahrain', 'AS', '1990:50', '1990:28'],
+  ['KSA', 'Saudi Arabia', 'AS', '1990:50', '1990:28', { start: { women: null } }],
+  ['UAE', 'United Arab Emirates', 'AS', '1990:46', '2008:26', { start: { women: 2008 } }],
+  ['BRN', 'Bahrain', 'AS', '1990:50', '2008:28', { start: { women: 2008 } }],
   ['UZB', 'Uzbekistan', 'AS', '1993:50', '1993:48', { from: 1993 }],
 
   // ---------- North, Central America & Caribbean (NORCECA) ----------
@@ -125,7 +125,7 @@ export const VB_NATIONS = [
   ['MAR', 'Morocco', 'AF', '1990:55', '1990:45'],
   ['KEN', 'Kenya', 'AF', '1990:45', '1990:58 2004:66 2020:60', { city: 'Nairobi' }],
   ['NGR', 'Nigeria', 'AF', '1990:48', '1990:52', { city: 'Abuja', tz: 'Africa/Lagos' }],
-  ['LBA', 'Libya', 'AF', '1990:50', '1990:30'],
+  ['LBA', 'Libya', 'AF', '1990:50', '1990:30', { start: { women: null } }],
   ['RSA', 'South Africa', 'AF', '1992:45', '1992:42', { from: 1992, city: 'Johannesburg' }],
   ['SEN', 'Senegal', 'AF', '1990:45', '1990:48'],
   ['RWA', 'Rwanda', 'AF', '1990:40', '1990:45'],
@@ -165,9 +165,33 @@ for (const [code, name, confed, men, women, opts = {}] of VB_NATIONS) {
 }
 
 /** Is a team around in a season? */
-export function existsIn(meta, year) {
-  return (meta.from == null || year >= meta.from) && (meta.to == null || year <= meta.to);
+export function existsIn(meta, year, gender) {
+  const from = startYear(meta, gender);
+  return from !== Infinity && (from == null || year >= from) && (meta.to == null || year <= meta.to);
 }
+/**
+ * First season a team plays. `start: { women: 2007 }` delays one side only
+ * (many countries fielded a men's team long before a women's one); `null` there means
+ * that side has no senior national team at all.
+ */
+export function startYear(meta, gender) {
+  const g = gender && meta.start && gender in meta.start ? meta.start[gender] : undefined;
+  if (g === null) return Infinity;
+  if (g == null) return meta.from ?? null;
+  return Math.max(g, meta.from ?? g);
+}
+
+/**
+ * The real order of the FIVB World Ranking going into 2000: the January 2000 Olympic
+ * seeding list, with the December 1999 table filling the gaps. A new dynasty starts its
+ * ranking points in this order; team strength still comes from the rating curves.
+ */
+export const START_ORDER = {
+  2000: {
+    men: { ITA: 1, RUS: 2, CUB: 3, BRA: 4, USA: 5, YUG: 6, NED: 7, ESP: 8, ARG: 9, KOR: 10, CAN: 11, EGY: 23 },
+    women: { CUB: 1, RUS: 2, BRA: 3, CHN: 4, KOR: 5, JPN: 6, NED: 7, ITA: 8, USA: 9, CRO: 10, GER: 11, PER: 12, KEN: 15 },
+  },
+};
 /** Is a team barred from FIVB events in a season? */
 export function suspendedIn(meta, year) {
   return (meta.susp || []).some(([a, b]) => year >= a && (b == null || year <= b));

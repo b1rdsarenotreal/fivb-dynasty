@@ -309,4 +309,15 @@ for (const gender of ['men', 'women']) {
   const gSlo = wc.groups.findIndex(g => (g.stage ?? 0) === 0 && g.teams.includes('SLO'));
   ok(cityOf(gSlo) === 'Ljubljana', 'Slovenia plays at home in Ljubljana');
 }
+{
+  // The 2000 start: the real ranking order at the top, and only teams that were playing then.
+  const top = (g, k) => rankingTable(createLeague(3, g)).slice(0, k).map(r => r.code ?? r.nation?.code);
+  ok(top('men', 10).join() === 'ITA,RUS,CUB,BRA,USA,YUG,NED,ESP,ARG,KOR', 'men start in the January 2000 order');
+  ok(top('women', 12).join() === 'CUB,RUS,BRA,CHN,KOR,JPN,NED,ITA,USA,CRO,GER,PER', 'women start in the January 2000 order');
+  const W = createLeague(3, 'women'), M = createLeague(3, 'men');
+  ok(!['GBR', 'KSA', 'QAT', 'PAK', 'IRI', 'BRN', 'UAE', 'LBA'].some(c => W.nations[c]), 'no women\'s teams that did not exist yet');
+  ok(!M.nations.GBR && M.nations.IRI && M.nations.QAT, 'men: no Great Britain yet, Gulf men\'s teams present');
+  for (let y = 2000; y < 2008; y++) { simulate(W, 'year'); advanceYear(W); }
+  ok(W.nations.GBR && W.nations.IRI && W.nations.BRN && !W.nations.KSA && !W.nations.QAT, 'later teams join in their real first seasons');
+}
 console.log(`ok — ${checks} checks`);

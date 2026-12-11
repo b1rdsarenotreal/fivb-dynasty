@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210205223';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210205223';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210205223';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210205223';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210205223';
-import { realHost } from './engine/era.js?v=20261210205223';
-import { bindLeague } from './ui.js?v=20261210205223';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210205223';
+} from './engine/league.js?v=20261210210708';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210210708';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210210708';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210210708';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210210708';
+import { realHost } from './engine/era.js?v=20261210210708';
+import { bindLeague } from './ui.js?v=20261210210708';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210210708';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210205223';
+} from './engine/records.js?v=20261210210708';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210205223';
+} from './ui.js?v=20261210210708';
 
 let L, S;
 export function bindViews(league, state) {
@@ -107,7 +107,7 @@ function vnlHostsCard(c) {
     ${c.weekHosts.map((wk, wi) => `<tr><td class="b">Week ${wi + 1}<br><small class="muted">${dayLabel(c.year, day0 + wi * (spec?.every || 7), { weekday: false })}</small></td>${wk.map((h, pi) => `<td>${cell(h, wi, pi)}</td>`).join('')}</tr>`).join('')}
     <tr><td class="b">Finals</td><td colspan="${c.weekHosts[0].length}">${c.finalsHost || c.finalsVenueCode ? flag(c.finalsHost || c.finalsVenueCode, 20) : ''} <b>${esc(c.finalsCity || '')}</b></td></tr>
     </tbody></table></div>
-    <p class="small muted">${c.weekHosts.flat().some(h => h?.real) ? 'The real host cities of this season. ' : ''}A host nation that plays is drawn into its own pool; the Philippines, Hong Kong and Macau host without a team of their own.</p></section>`;
+    <p class="small muted">${c.weekHosts.flat().some(h => h?.real) ? 'The real host cities of this season. ' : ''}Only teams in this VNL host pools, each drawn into its own pool. ${canEdit(c) ? 'Change them in the Format tab.' : ''}</p></section>`;
 }
 
 function hostLine(c) {
@@ -1015,6 +1015,25 @@ function groupsGrid(c, movable) {
   }).join('')}</div>`).join('')}</div>`;
 }
 
+/** VNL pool hosts, week by week: a team in the field and a city for each pool. */
+function vnlPoolHostForm(c) {
+  if (c.host || !c.weekHosts?.length) return '';
+  const field = c.entrants.slice().sort((a, b) => N(a).name.localeCompare(N(b).name));
+  const g = L.gender || 'men';
+  const cities = [...new Set(field.flatMap(code => vnlCities(g, code, N(code).city)))];
+  const cell = (h, w, p) => {
+    const cur = h && c.entrants.includes(h.code) ? h : null;
+    return `<td><div class="vnl-host" data-wh="${w}:${p}"><select data-whc aria-label="Week ${w + 1} pool ${'ABCDEFGH'[p]} host" data-act-change="wh-code"><option value="">Best-ranked team in the pool</option>${field.map(code => `<option value="${code}" ${cur?.code === code ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('')}</select>
+      <input data-whcity list="vnl-cities" placeholder="City" value="${esc(cur?.city || '')}" aria-label="City" ${cur ? '' : 'disabled'}></div></td>`;
+  };
+  return `<h3 style="margin-top:16px">Pool hosts</h3>
+    <div class="table-wrap"><table class="office-table vnl-host-grid"><thead><tr><th>Week</th>${c.weekHosts[0].map((_, i) => `<th>Pool ${'ABCDEFGH'[i]}</th>`).join('')}</tr></thead><tbody>
+    ${c.weekHosts.map((wk, w) => `<tr><td class="b">Week ${w + 1}</td>${wk.map((h, p) => cell(h, w, p)).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <datalist id="vnl-cities">${cities.map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    <p class="small muted">Only teams playing in this VNL can host a pool, and a team hosts at most one pool a week (it plays in its own pool). The Finals can go to any team in the field or a neutral city.</p>`;
+}
+
 // ---------- format ----------
 function compFormat(c) {
   const n = eventSize(c);
@@ -1030,7 +1049,7 @@ function compFormat(c) {
   const chk = (id, on, label) => `<label class="check"><input type="checkbox" id="${id}" ${on ? 'checked' : ''}> ${label}</label>`;
   const isVNL = c.type === 'nationsleague';
   const hostsCard = isVNL
-    ? `<div class="form-grid"><label class="field">Finals host<select id="fm-finals"><option value="">None (neutral city)</option>${c.entrants.map(code => `<option value="${code}" ${code === c.finalsHost ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('')}</select></label><label class="field">Finals city<input id="fm-finals-city" value="${esc(c.finalsCity || '')}"></label></div>`
+    ? `<div class="form-grid"><label class="field">Finals host<select id="fm-finals"><option value="">None (neutral city)</option>${c.entrants.map(code => `<option value="${code}" ${code === c.finalsHost ? 'selected' : ''}>${esc(N(code).name)}</option>`).join('')}</select></label><label class="field">Finals city<input id="fm-finals-city" value="${esc(c.finalsCity || '')}"></label></div>${vnlPoolHostForm(c)}`
     : `<div id="fm-hosts">${(venues.length ? venues : [null]).map(hostRow).join('')}</div>
       <div class="row" style="margin-top:8px"><button class="btn sm" data-act="fm-add-host">+ Add a host city</button>
       ${venues.length > 1 ? `<label class="field inline">Knockout and medal matches in <select id="fm-final">${venues.map((v, i) => `<option value="${i}" ${i === (c.finalVenue || 0) ? 'selected' : ''}>${esc(v.city)}, ${esc(N(v.code).name)}</option>`).join('')}</select></label>` : ''}</div>

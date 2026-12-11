@@ -1,16 +1,17 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, qualWindowPassed, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261210205223';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261210205223';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261210205223';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261210205223';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261210205223';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261210205223';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261210205223';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261210205223';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261210205223';
-import * as P from './pages.js?v=20261210205223';
+} from './engine/league.js?v=20261210210708';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261210210708';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261210210708';
+import { vnlCities } from './engine/editions.js?v=20261210210708';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261210210708';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261210210708';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261210210708';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261210210708';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261210210708';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261210210708';
+import * as P from './pages.js?v=20261210210708';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -467,10 +468,6 @@ const actions = {
     try {
       const f = readFormatForm(c);
       editEvent(L, c, f);
-      if (c.type === 'nationsleague' && document.getElementById('fm-finals')) {
-        c.finalsHost = document.getElementById('fm-finals').value || null;
-        c.finalsCity = document.getElementById('fm-finals-city').value.trim() || (c.finalsHost ? N(c.finalsHost).city : c.finalsCity);
-      }
       if (entrantsReady(L, c)) {
         resolveEntrants(L, c);
         if (c.entrants.length >= 2) makeDraw(L, c);
@@ -558,7 +555,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261210205223');
+        S.world = await import('./world.js?v=20261210210708');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -804,10 +801,25 @@ function readFormatForm(c) {
   const dt = v('fm-start')?.value;
   return {
     spec, hosts, size: v('fm-size') ? n('fm-size') : null, finalVenue: v('fm-final') ? n('fm-final') : null,
+    weekHosts: document.querySelector('[data-wh]') ? readWeekHosts() : null,
+    finals: document.getElementById('fm-finals') ? { host: v('fm-finals').value || null, city: v('fm-finals-city').value } : null,
     poolVenues: document.querySelector('[data-pv]') ? Object.fromEntries([...document.querySelectorAll('[data-pv]')].map(s => [s.dataset.pv, s.value])) : null,
     start: dt ? Math.round((Date.parse(dt) - Date.UTC(c.year, 0, 0)) / 86400000) : null, saveDefault: v('fm-default')?.checked,
   };
 }
+/** The VNL pool-host grid: weeks of { code, city } (null = best-ranked team in the pool). */
+function readWeekHosts() {
+  const out = [];
+  for (const box of document.querySelectorAll('[data-wh]')) {
+    const [w, p] = box.dataset.wh.split(':').map(Number);
+    const code = box.querySelector('[data-whc]').value;
+    (out[w] ||= [])[p] = code ? { code, city: box.querySelector('[data-whcity]').value } : null;
+  }
+  const dup = out.find(wk => wk.some((h, i) => h && wk.findIndex(x => x?.code === h.code) !== i));
+  if (dup) throw new Error('A team can host only one pool in a week.');
+  return out;
+}
+
 /** Live summary of the format being built. */
 function formatPreview() {
   const box = document.getElementById('fm-preview');
@@ -828,6 +840,12 @@ function formatPreview() {
 
 const changeActions = {
   'fm-preview'() { formatPreview(); },
+  'wh-code'(el) {
+    // A new host: suggest its usual VNL city.
+    const input = el.closest('[data-wh]').querySelector('[data-whcity]');
+    input.disabled = !el.value;
+    input.value = el.value ? vnlCities(L.gender || 'men', el.value, L.nations[el.value]?.city)[0] || '' : '';
+  },
   'admit-pick'(el) {
     S.worldPick = el.value || null;
     const ovr = document.getElementById('ad-ovr')?.value;

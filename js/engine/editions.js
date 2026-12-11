@@ -133,12 +133,12 @@ export function vnlPoolHosts(gender, y, participants, pools = 3, weeks = 3) {
   const real = VNL_POOLS[gender]?.[y];
   const out = Array.from({ length: weeks }, (_, w) => Array.from({ length: pools }, (_, p) => {
     const r = real?.[w]?.[p];
-    return r ? { code: r[0], city: r[1], real: true } : null;
+    return r && plays.has(r[0]) ? { code: r[0], city: r[1], real: true } : null; // only teams in the field host
   }));
   const used = new Map(); // country -> times used
   out.flat().forEach(h => h && used.set(h.code, (used.get(h.code) || 0) + 1));
   const regs = VNL_REGULARS[gender] || [];
-  const ok = (r, w) => (plays.has(r.code) || r.neutral) && !out[w].some(h => h && h.code === r.code) && (used.get(r.key || r.code) || 0) < 1;
+  const ok = (r, w) => plays.has(r.code) && !out[w].some(h => h && h.code === r.code) && (used.get(r.key || r.code) || 0) < 1;
   for (let w = 0; w < weeks; w++) {
     for (let p = 0; p < pools; p++) {
       if (out[w][p]) continue;
@@ -151,6 +151,15 @@ export function vnlPoolHosts(gender, y, participants, pools = 3, weeks = 3) {
     }
   }
   return out;
+}
+
+/** Cities a nation usually hosts VNL pools in (its home city if none are known). */
+export function vnlCities(gender, code, home) {
+  const list = [];
+  for (const r of VNL_REGULARS[gender] || []) if (r.code === code) list.push(...r.cities);
+  for (const yr of Object.values(VNL_POOLS[gender] || {})) for (const wk of yr) for (const h of wk) if (h?.[0] === code && !list.includes(h[1])) list.push(h[1]);
+  if (home && !list.includes(home)) list.push(home);
+  return list;
 }
 
 function firstRound(kind, size) {

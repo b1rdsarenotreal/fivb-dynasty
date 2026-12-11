@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210205223';
-import { applyForm, revertForm } from './form.js?v=20261210205223';
-import { vnlPoolHosts, continental } from './editions.js?v=20261210205223';
-import { shuffle } from './rng.js?v=20261210205223';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210210708';
+import { applyForm, revertForm } from './form.js?v=20261210210708';
+import { vnlPoolHosts, continental } from './editions.js?v=20261210210708';
+import { shuffle } from './rng.js?v=20261210210708';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -1236,6 +1236,8 @@ export function planWeekHosts(league, comp, teams = comp.entrants) {
   let cnt = Math.max(1, Math.ceil(teams.length / P));
   if (cnt > 1 && teams.length - (cnt - 1) * P < 3) cnt--;
   if (!comp.weekHosts || comp.weekHosts.length !== W || comp.weekHosts[0]?.length !== cnt) comp.weekHosts = vnlPoolHosts(league.gender, comp.year, teams, cnt, W);
+  // Only teams in the field host pools (older saves had neutral hosts): fixed until play starts.
+  if (!comp.matches?.some(m => m.result)) comp.weekHosts = comp.weekHosts.map(wk => wk.map(h => (h && teams.includes(h.code) ? h : null)));
   return comp.weekHosts;
 }
 

@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210205223';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210205223';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210205223';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210205223';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210205223';
-import { confedStages, genericStages } from './editions.js?v=20261210205223';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages } from './editions.js?v=20261210205223';
-import { simulateGame } from './sim.js?v=20261210205223';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210205223';
-import { WORLD } from '../world.js?v=20261210205223';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210205223';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210210708';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210210708';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210210708';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210210708';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210210708';
+import { confedStages, genericStages } from './editions.js?v=20261210210708';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210210708';
+import { simulateGame } from './sim.js?v=20261210210708';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210210708';
+import { WORLD } from '../world.js?v=20261210210708';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210210708';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1943,7 +1943,7 @@ export function eventSize(comp) {
  * teams and the format. With saveDefault the format (and size) also become the default for
  * future editions of this kind of event.
  */
-export function editEvent(league, comp, { spec = null, size = null, hosts = null, finalVenue = null, start = null, saveDefault = false, poolVenues = null } = {}) {
+export function editEvent(league, comp, { spec = null, size = null, hosts = null, finalVenue = null, start = null, saveDefault = false, poolVenues = null, weekHosts = null, finals = null } = {}) {
   if (!canEdit(comp)) throw new Error('This event is fixed now that results are in.');
   const key = MAJOR_KEY(comp);
   let refield = false;
@@ -2016,6 +2016,25 @@ export function editEvent(league, comp, { spec = null, size = null, hosts = null
   if (spec && errs.length) throw new Error(errs[0]);
   comp.format = errs.length ? majorFormat(n) : specToFormat(useSpec, n);
   if (comp.finalsHost && comp.format.stages) { /* keep the VNL finals host */ }
+  if (comp.type === 'nationsleague') {
+    if (finals) {
+      comp.finalsHost = finals.host && league.nations[finals.host] ? finals.host : null;
+      comp.finalsCity = (finals.city || '').trim() || (comp.finalsHost ? league.nations[comp.finalsHost].city : comp.finalsCity);
+      if (comp.finalsHost) delete comp.finalsVenueCode;
+    }
+    if (weekHosts && !comp.host) {
+      // Pool hosts picked week by week: only teams in the field, each in its own pool once a week.
+      const plan = planWeekHosts(league, comp) || [];
+      plan.forEach((wk, w) => wk.forEach((_, p) => {
+        const h = weekHosts[w]?.[p];
+        if (h === undefined) return;
+        if (!h || !h.code || !comp.entrants.includes(h.code) || weekHosts[w].findIndex(x => x?.code === h.code) !== p) { wk[p] = null; return; }
+        const city = (h.city || '').trim() || vnlCities(league.gender, h.code, league.nations[h.code]?.city)[0];
+        wk[p] = { code: h.code, city };
+      }));
+      comp.weekHosts = plan;
+    }
+  }
   resetDraw(comp);
   if (saveDefault && spec) {
     (league.settings.formats ||= {})[templateKey(comp)] = JSON.parse(JSON.stringify(spec));

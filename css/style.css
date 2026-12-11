@@ -832,3 +832,7 @@ tr.cutline td { border-bottom-color: var(--pink); }
   .cal-detail { grid-template-columns: 1fr; gap: 8px; }
 }
 
+
+/* VNL pool-host picker */
+.vnl-host { display: flex; flex-direction: column; gap: 4px; min-width: 150px; }
+.vnl-host select, .vnl-host input { width: 100%; }

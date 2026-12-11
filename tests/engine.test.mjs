@@ -320,4 +320,25 @@ for (const gender of ['men', 'women']) {
   for (let y = 2000; y < 2008; y++) { simulate(W, 'year'); advanceYear(W); }
   ok(W.nations.GBR && W.nations.IRI && W.nations.BRN && !W.nations.KSA && !W.nations.QAT, 'later teams join in their real first seasons');
 }
+{
+  // VNL pool hosts: only teams in the field, and editable before play starts.
+  for (const g of ['men', 'women']) {
+    const L = createLeague(9, g);
+    for (let y = 2000; y < 2027; y++) {
+      for (const c of L.competitions.filter(c => c.type === 'nationsleague' && c.weekHosts)) ok(c.weekHosts.flat().every(h => !h || c.entrants.includes(h.code)), `${c.id} hosts are all in the field`);
+      if (y < 2026) { simulate(L, 'year'); advanceYear(L); }
+    }
+  }
+  const L = createLeague(11, 'women');
+  const vnl = L.competitions.find(c => c.type === 'nationsleague' && c.weekHosts);
+  const [a, b, d] = vnl.entrants;
+  const wh = vnl.weekHosts.map(wk => wk.map(() => null));
+  wh[0][0] = { code: a, city: 'Somewhere' }; wh[0][1] = { code: b, city: '' }; wh[1][0] = { code: 'ZZZ', city: 'X' };
+  editEvent(L, vnl, { weekHosts: wh, finals: { host: d, city: 'Final City' } });
+  ok(vnl.weekHosts[0][0].city === 'Somewhere' && vnl.weekHosts[0][1].code === b && vnl.weekHosts[0][1].city && vnl.weekHosts[1][0] === null, 'pool hosts set by hand; outsiders refused');
+  ok(vnl.finalsHost === d && vnl.finalsCity === 'Final City', 'finals host set');
+  simulate(L, 'year');
+  const pool = vnl.matches.filter(m => m.stage === 'Week 1 · Pool A');
+  ok(pool.length && pool.every(m => m.venue.city === 'Somewhere') && pool.some(m => m.home === a || m.away === a), 'the host plays its pool at home');
+}
 console.log(`ok — ${checks} checks`);

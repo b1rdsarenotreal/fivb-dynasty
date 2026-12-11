@@ -52,6 +52,17 @@ with sync_playwright() as p:
     pg.wait_for_selector(".feature")
     assert "2000" in pg.inner_text(".clock")
     shot(pg, "01-overview-2000", False)
+    # VNL pool hosts: pick a team in the field and a city, save, and see it on the hosts card
+    go(pg, "c-2000-NL"); pg.click(".tabs >> text=Format")
+    box = pg.locator("[data-wh='0:0']")
+    opts = box.locator("select option").evaluate_all("os => os.map(o => o.value).filter(Boolean)")
+    box.locator("select").select_option(opts[-1]); pg.wait_for_timeout(100)
+    assert box.locator("input").input_value(), "city suggested for the new host"
+    box.locator("input").fill("Testville")
+    shot(pg, "02-vnl-pool-hosts")
+    pg.click("[data-act=save-format]"); pg.wait_for_timeout(300)
+    go(pg, "c-2000-NL"); pg.click(".tabs >> text=Overview")
+    assert "Testville" in pg.inner_text("#app"), "saved pool host shown"
     # Season calendar: month cards pick the month shown below
     go(pg, "competitions"); pg.click(".cal-m[data-m='7']"); pg.wait_for_timeout(200)
     assert "August" in pg.inner_text(".cal-detail h3"), pg.inner_text(".cal-detail h3")

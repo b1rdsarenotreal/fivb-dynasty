@@ -358,4 +358,13 @@ for (const gender of ['men', 'women']) {
     ok(M.nations.MAC && rankingTable(M).some(r => (r.code ?? r.nation?.code) === 'MAC'), `${g}: Macau joins an older save`);
   }
 }
+{
+  // Hosting the Challenger Cup earns no place: the host stages it, the field is on merit.
+  const L = createLeague(6, 'men');
+  const cc = L.competitions.find(c => c.id === '2000-CC');
+  cc.host = 'MAC'; cc.city = 'Macau';
+  simulate(L, 'year');
+  ok(cc.entrants.length === 8 && !cc.entrants.includes('MAC'), 'host not entered automatically');
+  ok(cc.matches.length && cc.matches.every(m => m.venue.city === 'Macau'), 'still played in the host city');
+}
 console.log(`ok — ${checks} checks`);

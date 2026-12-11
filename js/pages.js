@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210222456';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210222456';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210222456';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210222456';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210222456';
-import { realHost } from './engine/era.js?v=20261210222456';
-import { bindLeague } from './ui.js?v=20261210222456';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210222456';
+} from './engine/league.js?v=20261210223451';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210223451';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210223451';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210223451';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210223451';
+import { realHost } from './engine/era.js?v=20261210223451';
+import { bindLeague } from './ui.js?v=20261210223451';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210223451';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210222456';
+} from './engine/records.js?v=20261210223451';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210222456';
+} from './ui.js?v=20261210223451';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1593,7 +1593,7 @@ export function office(tab = 'tournaments') {
           ${optField('Teams', 'A straight knockout of 8 by default; other sizes play pools then a knockout. The winner joins next year’s VNL.', num('st-ccsize', L.settings.challengerSize || 8, 4, 16))}
           ${optToggle('st-ccrel', L.settings.challengerRelegated !== false, 'The VNL’s relegated team plays the Challenger Cup', 'The last-placed VNL team after the preliminary round gets a place, and keeps its VNL spot if it wins. The cup is played right after the VNL’s preliminary round.')}
         </div>
-        ${howItWorks(`<p>The Challenger Cup field: the host${L.settings.challengerRelegated !== false ? ', the VNL’s last-placed team' : ''}, then the top of each League A (the “To Challenger Cup” column). If that adds up to more than ${L.settings.challengerSize || 8}, the lowest-ranked League A qualifiers miss out; if fewer, the best-ranked nations outside the VNL fill the gap. A nation relegated from the VNL drops into its League A the next season. Promoted and Relegated count per league boundary.</p>
+        ${howItWorks(`<p>The Challenger Cup field: ${L.settings.challengerRelegated !== false ? 'the VNL’s last-placed team, then ' : ''}the top of each League A (the “To Challenger Cup” column). If that adds up to more than ${L.settings.challengerSize || 8}, the lowest-ranked League A qualifiers miss out; if fewer, the best-ranked nations outside the VNL fill the gap. The host only stages the event: it plays only if it earns a place. A nation relegated from the VNL drops into its League A the next season. Promoted and Relegated count per league boundary.</p>
           <p>Leagues are kept even: 19 nations at about 6 per league make 7, 6 and 6. Leagues of 8 or more play two groups and a knockout, and only the last-placed nation in each group goes down.</p>`)}
         ${saveBar('save-cups', 'Save Nations League rules')}
       </section>`;

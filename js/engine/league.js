@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210222456';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210222456';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210222456';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210222456';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210222456';
-import { confedStages, genericStages } from './editions.js?v=20261210222456';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210222456';
-import { simulateGame } from './sim.js?v=20261210222456';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210222456';
-import { WORLD } from '../world.js?v=20261210222456';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210222456';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210223451';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210223451';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210223451';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210223451';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210223451';
+import { confedStages, genericStages } from './editions.js?v=20261210223451';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210223451';
+import { simulateGame } from './sim.js?v=20261210223451';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210223451';
+import { WORLD } from '../world.js?v=20261210223451';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210223451';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -502,14 +502,14 @@ function buildChallenger(league, y, nl = findCompetition(league, `${y}-NL`)) {
   const s = league.settings;
   const cc = s.challengerCup !== false ? challengerCup(league.gender || 'men', y) : null;
   if (!cc) return null;
-  const hostOk = cc.host && ACTIVE(league, cc.host) && !(league.nlDivs?.[1] || []).includes(cc.host);
+  const hostOk = cc.host && ACTIVE(league, cc.host); // hosting doesn't earn a place: the field is set on merit
   const size = Math.max(2, s.challengerSize || cc.size);
   // With the VNL's relegated team in the field, it's played just after the VNL's preliminary round.
   const after = s.challengerRelegated !== false ? vnlPrelimEnd(league, y, nl) : null;
   const start = after ? Math.max(cc.start, after + 2) : cc.start;
   const c = makeCompetition({
     id: `${y}-CC`, type: 'challenger', name: `${y} FIVB Volleyball Challenger Cup`, short: 'Challenger Cup', year: y,
-    host: hostOk ? cc.host : null, city: hostOk ? cc.city : null, start, entrants: [], direct: hostOk ? [cc.host] : [], lazy: 'cc',
+    host: hostOk ? cc.host : null, city: hostOk ? cc.city : null, start, entrants: [], direct: [], lazy: 'cc',
     format: templateFormat(league, 'challenger', size, size === 8 ? cc.format : stagedFormat(genericStages(size), size)),
   });
   c.fieldSize = size;
@@ -1160,12 +1160,13 @@ export function resolveEntrants(league, comp) {
   const y = comp.year;
   const active = c => league.nations[c] && !league.nations[c].suspended && !league.nations[c].defunct;
   if (comp.lazy === 'cc') {
-    // Host, then the top of each continental League A (the best-ranked first if there are
-    // too many), then the world ranking; without the leagues, the best of each confederation.
+    // The top of each continental League A (the best-ranked first if there are too many),
+    // then the world ranking; without the leagues, the best of each confederation. The host
+    // only stages it: it plays if it earns a place like anyone else.
     const vnl = new Set(league.nlDivs?.[1] || league.nationsLeagueCore || []);
     const size = comp.fieldSize || league.settings.challengerSize;
     const pts = c => league.nations[c].points;
-    const ent = comp.host && !vnl.has(comp.host) && active(comp.host) ? [comp.host] : [];
+    const ent = [];
     // The VNL's last-placed team plays for its place back.
     const down = league.settings.challengerRelegated !== false ? vnlRelegated(league, findCompetition(league, `${y}-NL`)) : null;
     if (down && active(down) && !ent.includes(down)) ent.push(down);

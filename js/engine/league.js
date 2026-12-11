@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210225834';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210225834';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210225834';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210225834';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210225834';
-import { confedStages, genericStages } from './editions.js?v=20261210225834';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210225834';
-import { simulateGame } from './sim.js?v=20261210225834';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210225834';
-import { WORLD } from '../world.js?v=20261210225834';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210225834';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210232239';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210232239';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210232239';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210232239';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210232239';
+import { confedStages, genericStages } from './editions.js?v=20261210232239';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210232239';
+import { simulateGame } from './sim.js?v=20261210232239';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210232239';
+import { WORLD } from '../world.js?v=20261210232239';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210232239';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1530,8 +1530,9 @@ export function ensureCups(league, core = league.nationsLeagueCore, only = null)
       league.cups[cf.id] = { divs, moves: {} };
       continue;
     }
-    // Keep membership in step: drop Nations League nations and departed members, add new ones at the bottom.
-    divs = divs.map(d => d.filter(c => members.includes(c)));
+    // Keep membership in step: a dissolved nation's successor takes its place, Nations League
+    // nations and departed members drop out, and new members start at the bottom.
+    divs = divs.map(d => d.map(c => (members.includes(c) ? c : liveCodes(league, [c])[0] || c)).filter((c, i, arr) => members.includes(c) && arr.indexOf(c) === i));
     for (const c of members) if (!divs.some(d => d.includes(c))) (divs[divs.length - 1] ||= []).push(c);
     league.cups[cf.id].divs = rebalance(league, cf.id, divs.filter(d => d.length || divs.length === 1).map(d => d.map(c => ({ c, how: 'stay' }))));
   }

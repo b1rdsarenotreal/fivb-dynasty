@@ -455,4 +455,14 @@ for (const gender of ['men', 'women']) {
     }
   }
 }
+{
+  // A nation that dissolves while in a continental league: its successor takes its place there.
+  const L = createLeague(1, 'men');
+  for (let y = 2000; y < 2002; y++) { simulate(L, 'year'); advanceYear(L); }
+  simulate(L, 'year');
+  const nl = L.competitions.find(c => c.id === '2002-NL');
+  nl.placements = [...nl.placements.filter(c => c !== 'YUG'), 'YUG'];
+  advanceYear(L);
+  ok(L.competitions.find(c => c.id === '2003-CUP-EU-A')?.entrants.includes('SCG'), 'Serbia and Montenegro take relegated Yugoslavia\'s place in League A');
+}
 console.log(`ok — ${checks} checks`);

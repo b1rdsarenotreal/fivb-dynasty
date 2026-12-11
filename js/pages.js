@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210225834';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210225834';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210225834';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210225834';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210225834';
-import { realHost } from './engine/era.js?v=20261210225834';
-import { bindLeague } from './ui.js?v=20261210225834';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210225834';
+} from './engine/league.js?v=20261210232239';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210232239';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210232239';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210232239';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210232239';
+import { realHost } from './engine/era.js?v=20261210232239';
+import { bindLeague } from './ui.js?v=20261210232239';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210232239';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210225834';
+} from './engine/records.js?v=20261210232239';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210225834';
+} from './ui.js?v=20261210232239';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1478,7 +1478,45 @@ export function confed(id) {
       <p class="small"><a href="#family-confed-${id}">Championship history and records →</a></p>
       ${champs.length ? `<ul class="news">${champs.map(c => `<li><span class="when">${c.year}</span><span>${c.status === 'done' ? `🏆 ${team(c.placements[0])} <span class="muted small">beat ${esc(N(c.placements[1]).name)} · ${esc(c.city)}</span>` : `<a href="#c-${c.id}">${esc(c.name)}</a> ${statusBadge(c)}`}</span></li>`).join('')}</ul>` : '<p class="muted">No championships yet.</p>'}</section>
   </div>
-  ${cupDivisionsCard(id)}`;
+  ${cupDivisionsCard(id)}
+  ${ladderHistory(id)}`;
+}
+
+/**
+ * Ladder history: every member's tier season by season (VNL, then League A, B, C…),
+ * with arrows where a team moved up or down. Newest season on the right.
+ */
+function ladderHistory(cfId) {
+  const years = [...new Set(L.competitions.filter(c => c.confed === cfId && c.type === 'confedcup').map(c => c.year))].sort((a, b) => a - b).slice(-10);
+  if (!years.length) return '';
+  const tierOf = {}; // year -> code -> tier (-1 = VNL, 0 = League A…)
+  const orderOf = {}; // year -> code -> place in its tier (final table, else entry order)
+  for (const y of years) {
+    const t = (tierOf[y] = {}), o = (orderOf[y] = {});
+    const nl = L.competitions.find(c => c.id === `${y}-NL`);
+    (nl ? (nl.status === 'done' ? nl.placements : nl.entrants) : []).forEach((code, i) => { if (N(code)?.confed === cfId) { t[code] = -1; o[code] = i; } });
+    for (const c of L.competitions.filter(c => c.type === 'confedcup' && c.confed === cfId && c.year === y)) (c.status === 'done' ? c.placements : c.entrants).forEach((code, i) => { if (t[code] == null) { t[code] = c.division; o[code] = i; } });
+  }
+  const last = years[years.length - 1];
+  const codes = [...new Set(years.flatMap(y => Object.keys(tierOf[y])))];
+  const key = code => { for (let i = years.length - 1; i >= 0; i--) { const t = tierOf[years[i]][code]; if (t != null) return [years.length - 1 - i, t, orderOf[years[i]][code]]; } return [99, 99, 99]; };
+  codes.sort((a, b) => { const ka = key(a), kb = key(b); return ka[0] - kb[0] || ka[1] - kb[1] || ka[2] - kb[2]; });
+  const label = t => (t === -1 ? 'VNL' : divLetter(t));
+  const cell = (code, i) => {
+    const t = tierOf[years[i]][code];
+    if (t == null) return '<td><span class="lad-cell none">·</span></td>';
+    const p = i ? tierOf[years[i - 1]][code] : undefined;
+    const mv = p == null ? (i ? 'in' : '') : t < p ? 'up' : t > p ? 'down' : '';
+    const arrow = mv === 'up' ? '<i>▲</i>' : mv === 'down' ? '<i>▼</i>' : '';
+    return `<td><span class="lad-cell t${Math.min(t, 3)} ${mv}" title="${years[i]}: ${t === -1 ? 'VNL' : `League ${divLetter(t)}`}${mv === 'up' ? ', promoted' : mv === 'down' ? ', relegated' : mv === 'in' ? ', first season' : ''}">${arrow}${label(t)}</span></td>`;
+  };
+  const tiers = Math.max(...years.flatMap(y => Object.values(tierOf[y])));
+  return `<section class="card ladder" style="--ec:${confedColor(cfId)}"><div class="card-head"><h2>Ladder history</h2><a class="more" href="#family-confedcup-${cfId}">Nations League history</a></div>
+    <p class="small muted">Where each member played each season, from the VNL down. ▲ promoted, ▼ relegated.</p>
+    <div class="table-wrap"><table class="lad"><thead><tr><th class="lad-team">Nation</th>${years.map(y => `<th class="c ${y === last ? 'now' : ''}">${y}</th>`).join('')}</tr></thead><tbody>
+    ${codes.map(code => `<tr><td class="lad-team">${team(code, { size: 18 })}</td>${years.map((_, i) => cell(code, i)).join('')}</tr>`).join('')}
+    </tbody></table></div>
+    <div class="lad-key"><span class="lad-cell t-1">VNL</span>${Array.from({ length: tiers + 1 }, (_, t) => `<span class="lad-cell t${Math.min(t, 3)}">League ${divLetter(t)}</span>`).join('')}</div></section>`;
 }
 
 // ======================= HONOURS =======================

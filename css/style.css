@@ -1,27 +1,28 @@
-/* Volleyball Dynasty (unofficial fan simulation of FIVB competitions since 1990)
-   VOICE: a sports almanac crossed with a match centre: global, a little ceremonial.
-   IDEA: a masthead with the game clock and a men / women switch, competition hubs, ranking releases, flags everywhere.
-   COLOUR/TYPE: deep court blue #0b2447, sun yellow #ffc23d, white panels on pale blue-grey; Barlow Condensed display, Barlow body.
-   LAYOUT: masthead + white nav strip; each page opens with a feature band or title line, then cards. */
+/* Volleyball Dynasty (unofficial fan simulation of international volleyball since 2000)
+   VOICE: an official league hub: confident, bright, a little glossy.
+   IDEA: a midnight-violet masthead with pill navigation that runs straight into a full-width hero
+   (angled bottom edge, giant outlined event letters behind), quick tiles overlapping the hero's edge.
+   COLOUR/TYPE: midnight #0b1033 to violet #2b1580, hot pink #ff3d7f, violet #5b2be0, teal #12b5a6, amber #ffb020;
+   white rounded cards on #f4f5fb; Montserrat (heavy) display, Inter body. */
 :root {
-  --bg: #f1f2f7; --panel: #ffffff; --panel-2: #f6f7fb; --ink: #14122e; --muted: #5d6078;
-  --line: #dcdeea; --accent: #1f5fbf; --gold: #ffc23d; --gold-ink: #2a1f00; --good: #14804a; --bad: #c8233a; --po: #d9700f;
-  --chip: #e6ebf3; --board: #0b2447; --board-2: #19376d; --board-ink: #e8e8f6; --board-muted: #a3a5cc;
-  --primary: var(--board); --primary-ink: #fff;
-  --display: 'Barlow Condensed', 'Arial Narrow', sans-serif; --body: 'Barlow', system-ui, sans-serif;
-  --shadow: 0 1px 2px rgba(20,18,46,.05), 0 8px 24px -14px rgba(20,18,46,.18);
+  --bg: #f4f5fb; --panel: #ffffff; --panel-2: #f7f7fd; --ink: #0b1033; --muted: #5d6385;
+  --line: #e3e5f2; --accent: #5b2be0; --gold: #ff3d7f; --gold-ink: #fff; --good: #14804a; --bad: #d4234a; --po: #e8821c;
+  --chip: #eceaff; --board: #0b1033; --board-2: #1c1466; --board-ink: #eef0ff; --board-muted: #a9a6d8;
+  --primary: #5b2be0; --primary-ink: #fff; --pink: #ff3d7f; --violet: #5b2be0; --teal: #12b5a6; --amber: #ffb020; --hero: #100d45;
+  --display: 'Montserrat', 'Arial Black', sans-serif; --body: 'Inter', system-ui, sans-serif;
+  --shadow: 0 12px 30px -20px rgba(11,16,51,.35);
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #0d0c1f; --panel: #17152f; --panel-2: #1d1b3a; --ink: #ecebfa; --muted: #9c9dbd; --line: #2c2a52;
-    --accent: #9fb0ff; --chip: #24224a; --board: #08071a; --board-2: #1b1846; --primary: var(--gold); --primary-ink: #1b1400;
+    --bg: #0a0c24; --panel: #14173a; --panel-2: #1a1e48; --ink: #eef0ff; --muted: #a2a6cc; --line: #272c5c;
+    --accent: #a98bff; --chip: #241f5e; --board: #070920; --board-2: #1c1466; --primary: #7a55ff; --primary-ink: #fff;
     --good: #5fd396; --bad: #ff7b8c; --po: #ffa24d; --shadow: none; color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --bg: #0d0c1f; --panel: #17152f; --panel-2: #1d1b3a; --ink: #ecebfa; --muted: #9c9dbd; --line: #2c2a52;
-  --accent: #9fb0ff; --chip: #24224a; --board: #08071a; --board-2: #1b1846; --primary: var(--gold); --primary-ink: #1b1400;
+  --bg: #0a0c24; --panel: #14173a; --panel-2: #1a1e48; --ink: #eef0ff; --muted: #a2a6cc; --line: #272c5c;
+  --accent: #a98bff; --chip: #241f5e; --board: #070920; --board-2: #1c1466; --primary: #7a55ff; --primary-ink: #fff;
   --good: #5fd396; --bad: #ff7b8c; --po: #ffa24d; --shadow: none; color-scheme: dark;
 }
 * { box-sizing: border-box; min-width: 0; }
@@ -669,3 +670,97 @@ tr.po td.pos { box-shadow: inset 4px 0 0 var(--po); }
 
 .pool-venues { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px 14px; }
 .pool-venues .field select { width: 100%; }
+
+/* =====================================================================
+   LEAGUE HUB DESIGN: the overrides that give the site its look.
+   ===================================================================== */
+h1, h2, h3, h4 { font-weight: 900; letter-spacing: -.015em; }
+h1 { font-size: clamp(32px, 4.2vw, 56px); } h2 { font-size: 22px; } h3 { font-size: 17px; }
+
+/* Masthead: midnight violet, pill navigation, flows into the hero. */
+.masthead { box-shadow: none; background: var(--hero); }
+.mh-top { background: var(--hero); background-image: radial-gradient(600px 160px at 12% -40%, rgba(91,43,224,.75), transparent 70%), radial-gradient(500px 160px at 95% -60%, rgba(255,61,127,.35), transparent 70%); padding: 14px 32px 6px; }
+.brand b { font: 900 21px/1 var(--display); letter-spacing: .02em; }
+.brand small { color: #ff8fb5; font-family: var(--body); font-weight: 700; }
+.clock-date small { color: var(--board-muted); }
+.clock-date b { font: 800 17px var(--display); }
+.clock-date span { color: #ff8fb5; }
+.btn.clk { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.22); border-radius: 999px; font: 800 12.5px var(--display); text-transform: uppercase; letter-spacing: .05em; padding: 6px 15px; }
+.btn.clk.gold { background: var(--pink); border-color: var(--pink); color: #fff; }
+.gender-switch { border-color: rgba(255,255,255,.22); }
+.gender-switch button { font: 800 12.5px/1 var(--display); letter-spacing: .06em; }
+.gender-switch button.on { background: #fff; color: var(--board); }
+.nav { background: var(--hero); border: 0; padding: 6px 26px 12px; gap: 4px; }
+.nav a { color: rgba(255,255,255,.72); font: 800 12px/1 var(--display); letter-spacing: .09em; padding: 11px 15px; border-radius: 999px; }
+.nav a:hover { color: #fff; background: rgba(255,255,255,.07); }
+.nav a.active { color: var(--board); background: #fff; }
+.nav a.active::after { display: none; }
+
+/* Hero: full width, angled bottom edge, giant outlined letters. */
+.app { padding-top: 26px; }
+.feature { margin: 0 calc(50% - 50vw) 26px; padding: 34px calc(50vw - 50% + 28px) 76px; border-radius: 0; min-height: 260px; align-items: flex-end;
+  background: radial-gradient(900px 420px at 85% 20%, color-mix(in srgb, var(--pink) 55%, transparent), transparent 62%),
+    radial-gradient(700px 500px at 8% -10%, color-mix(in srgb, var(--violet) 85%, transparent), transparent 62%),
+    linear-gradient(170deg, var(--hero) 0%, #1c1466 55%, color-mix(in srgb, var(--ec, #2b1580) 35%, #2b1580) 100%);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - 46px), 0 100%); }
+.app > .feature:first-child { margin-top: -26px; }
+.feature.small { padding-top: 26px; padding-bottom: 64px; min-height: 0; }
+.feature::after { content: attr(data-mark); background: none; inset: auto 2vw -0.18em auto; font: 900 clamp(160px, 22vw, 320px)/1 var(--display); color: transparent; -webkit-text-stroke: 2px rgba(255,255,255,.1); letter-spacing: -.05em; white-space: nowrap; }
+.feature.small::after { font-size: clamp(120px, 15vw, 220px); }
+.feature h1 { font-weight: 900; letter-spacing: -.025em; text-shadow: none; max-width: 980px; }
+.fb-kicker, .fb-kicker a { color: #ff8fb5; font: 800 12.5px var(--display); letter-spacing: .14em; }
+.feature .badge { border-radius: 999px; }
+.feature .badge.live { background: var(--pink); }
+.feature .btn { border-radius: 999px; font: 800 12.5px var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.feature .btn.gold { background: var(--pink); border-color: var(--pink); color: #fff; }
+.fb-count { background: #fff; color: var(--board); border: 0; border-radius: 22px; box-shadow: 0 22px 44px -22px rgba(0,0,0,.6); }
+.fb-count b { color: var(--violet); font-weight: 900; }
+.fb-count span { color: var(--muted); }
+.fb-champ { background: rgba(255,255,255,.1); border-color: rgba(255,255,255,.22); border-radius: 22px; }
+.fb-champ small { color: #ff8fb5; }
+.ed-pick select { border-radius: 999px; font: 800 15px var(--display); }
+
+/* Quick tiles, overlapping the hero's lower edge. */
+.tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: -78px 0 22px; position: relative; z-index: 2; }
+.tile { background: var(--panel); border-radius: 18px; padding: 16px 20px 15px; box-shadow: 0 18px 36px -22px rgba(11,16,51,.6); display: flex; flex-direction: column; gap: 3px; text-decoration: none; color: var(--ink); border-bottom: 4px solid var(--c); transition: transform .15s; }
+.tile:hover { transform: translateY(-2px); }
+.tile small { font: 800 10.5px var(--display); letter-spacing: .13em; text-transform: uppercase; color: var(--c); }
+.tile b { font: 900 19px/1.15 var(--display); letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tile span { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 900px) { .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: -70px; } }
+
+/* Cards, links, buttons. */
+.card { border-radius: 18px; border: 0; }
+.card-head h2, .card > h2 { font-weight: 900; }
+.card-head .more { background: var(--chip); color: var(--violet); padding: 6px 12px; border-radius: 999px; font: 800 11.5px var(--display); text-transform: uppercase; letter-spacing: .05em; }
+.card-head .more:hover { background: var(--violet); color: #fff; }
+.btn { border-radius: 999px; }
+.btn.sm { border-radius: 999px; }
+.btn.gold { background: var(--pink); border-color: var(--pink); color: #fff; }
+input[type=text], input[type=number], input[type=search], input:not([type]), input[type=date], select, textarea { border-radius: 10px; }
+.cbadge, .ev-badge { border-radius: 999px; padding-inline: 9px; font-family: var(--display); font-weight: 800; font-size: 11px; }
+.badge { font-family: var(--display); font-weight: 800; }
+.hint { border-radius: 14px; }
+.holder, .bgame, .mc-group, .road .road-row { border-radius: 14px; }
+
+/* Tabs and chips: pink marker, heavy small caps. */
+.tabs a, .tabs button { font: 800 12.5px var(--display); letter-spacing: .08em; }
+.tabs a.active, .tabs button.active { color: var(--violet); border-bottom-color: var(--pink); }
+.chips { border-radius: 999px; }
+.chip { font: 800 12.5px var(--display); letter-spacing: .06em; border-radius: 999px; padding: 7px 15px; }
+.chip.active { box-shadow: 0 2px 8px -3px rgba(11,16,51,.3); color: var(--violet); }
+.fchip.active, .seg button.active { background: var(--violet); border-color: var(--violet); }
+
+/* Tables. */
+th { font: 800 10.5px var(--display); letter-spacing: .09em; }
+td.pos { font: 900 16px var(--display); color: var(--violet); }
+table.wr tr:nth-child(-n+3) td.pos { color: var(--pink); text-shadow: none; }
+tr.cutline td { border-bottom-color: var(--pink); }
+
+/* Calendar and timeline. */
+.tl-name { font: 800 12.5px var(--display); letter-spacing: .05em; }
+.tl-track { border-radius: 999px; } .tl-bar { border-radius: 999px; }
+.tl-now { background: var(--pink); } .tl-now b { background: var(--pink); color: #fff; }
+
+.fan-note { color: var(--muted); }
+@media (max-width: 760px) { .mh-top { padding: 10px 14px 4px; } .nav { padding: 4px 8px 10px; } .feature { padding-left: 18px; padding-right: 18px; } }

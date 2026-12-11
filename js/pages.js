@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210201527';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210201527';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210201527';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210201527';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210201527';
-import { realHost } from './engine/era.js?v=20261210201527';
-import { bindLeague } from './ui.js?v=20261210201527';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210201527';
+} from './engine/league.js?v=20261210202532';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210202532';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210202532';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210202532';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210202532';
+import { realHost } from './engine/era.js?v=20261210202532';
+import { bindLeague } from './ui.js?v=20261210202532';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210202532';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210201527';
+} from './engine/records.js?v=20261210202532';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210201527';
+} from './ui.js?v=20261210202532';
 
 let L, S;
 export function bindViews(league, state) {
@@ -166,6 +166,7 @@ export function home() {
   const decisions = hostDecisions(L);
   return `
   ${featureBanner(f)}
+  ${homeTiles(f, d)}
   ${decisions.length && L.settings.askHosts !== false ? `<section class="card decision"><div class="card-head"><h2>Hosts to choose</h2></div>${decisions.map(x => { const cf = L.confeds.find(c => c.id === x.cf); return `<div class="decision-row"><span>${confBadge(x.cf)} <b>${x.year} ${esc(cf.champ || cf.short + ' Championship')}</b> <span class="muted small">· needed before its qualifying starts ${dayLabel(y, x.by, { weekday: false })}. The host qualifies automatically.</span></span><button class="btn gold sm" data-act="open-host" data-cf="${x.cf}" data-year="${x.year}">Choose host</button></div>`; }).join('')}</section>` : ''}
   <div class="ov-grid">
     <section class="card">
@@ -201,6 +202,37 @@ function openingDraws(day) {
   return `<div class="hint" style="margin-bottom:12px"><b>Opening day${cs.length > 1 ? 's' : ''}:</b> ${cs.map(c => `${eventBadge(c)} <a href="#" data-act="goto-draw" data-comp="${c.id}">${c.draw && c.draw.kind === 'pots' && !drawComplete(c) ? 'run the draw' : 'see the draw'}</a>`).join(' · ')}<br><span class="small muted">Any draw you don't run is completed automatically when you play the day.</span></div>`;
 }
 
+// The big outlined letters behind each hero.
+const HERO_MARKS = { nationsleague: 'VNL', olympics: 'OG', worldcup: 'WCh', challenger: 'CC', lcq: 'OQT', friendly: 'FR', confedqual: 'Q', confed: 'CH', confedcup: 'NL' };
+function heroMark(c) {
+  if (c.type === 'confed' || c.type === 'confedcup' || c.type === 'confedqual') return confedShort(L, c.confed) || HERO_MARKS[c.type];
+  return HERO_MARKS[c.type] || '';
+}
+
+/** The four quick tiles under the overview hero. */
+function homeTiles(f, d) {
+  const y = L.year;
+  const tiles = [];
+  if (f) {
+    const played = f.matches.filter(m => m.result).length;
+    const sub = f.status === 'active' ? `${played} of ${f.matches.length} matches played` : f.status === 'done' ? `Champion: ${N(f.placements[0]).name}` : `Starts ${dayLabel(f.year, f.start, { weekday: false })}`;
+    tiles.push(['#ff3d7f', f.status === 'active' ? 'Live now' : f.status === 'done' ? 'Just finished' : 'Next up', f.short || f.name, sub, `#c-${f.id}`, f.status === 'active' ? (f.groups.length ? 'groups' : 'bracket') : 'overview', f.id]);
+  }
+  if (d != null) {
+    const n = yearCompetitions(L, y, { friendlies: true }).reduce((a, c) => a + c.matches.filter(m => m.day === d && !m.result).length, 0);
+    const evs = yearCompetitions(L, y).filter(c => c.matches.some(m => m.day === d && !m.result) || (c.status === 'scheduled' && c.start === d));
+    tiles.push(['#5b2be0', 'Next match day', dayLabel(y, d, { weekday: false }), n ? `${n} match${n === 1 ? '' : 'es'} · ${evs.slice(0, 2).map(c => c.short || c.name).join(', ')}` : evs.length ? `${evs.map(c => c.short || c.name).slice(0, 2).join(', ')} begins` : 'Draws and openings', '#matches']);
+  } else tiles.push(['#5b2be0', 'Season', `${y} complete`, `Begin ${y + 1} from the top bar`, '#competitions']);
+  const top = rankingTable(L)[0];
+  if (top) tiles.push(['#12b5a6', 'World Ranking', `#1 ${N(top.code).name}`, `${fmt(top.points, 2)} pts · ${L.rankHistory[L.rankHistory.length - 1]?.label || ''}`, '#ranking']);
+  const r = roadTo(L);
+  if (r) {
+    const confirmed = r.final ? r.size : r.fixed.length + r.rows.filter(x => x.decided).reduce((a, x) => a + x.picks.length, 0) + (r.feed?.decided ? r.feed.picks.length : 0) + (r.lcq?.qualified?.length || 0);
+    tiles.push(['#ffb020', `Road to ${r.isWC ? 'the World Championship' : r.city || 'the Olympics'}`, `${r.isWC ? 'World Championship' : 'Olympics'} ${r.year}`, `${r.size} teams · ${confirmed} confirmed`, r.comp ? `#c-${r.comp.id}` : '#honours', r.comp ? 'qual' : null, r.comp?.id]);
+  }
+  return `<div class="tiles">${tiles.map(([c, k, b, x, href, tab, id]) => `<a class="tile" style="--c:${c}" href="${href}"${tab ? ` data-act="open-comp" data-comp="${id}" data-tab="${tab}"` : ''}><small>${esc(k)}</small><b>${esc(b)}</b><span>${esc(x)}</span></a>`).join('')}</div>`;
+}
+
 function featureBanner(c) {
   if (!c) return '';
   const [a] = eventSpan(c);
@@ -214,7 +246,7 @@ function featureBanner(c) {
     const days = d != null ? a - d : 0;
     status = days > 0 ? `<div class="fb-count"><b>${days}</b><span>day${days === 1 ? '' : 's'} to go</span></div>` : '<div class="fb-count"><b>Today</b><span>Opening day</span></div>';
   }
-  return `<section class="feature" style="--ec:${EVENT_COLORS[c.type]}">
+  return `<section class="feature" style="--ec:${EVENT_COLORS[c.type]}" data-mark="${esc(heroMark(c))}">
     <div class="fb-main">
       <div class="fb-kicker">${esc(yearPhase(c.year))} · ${esc(compLabel(c))}</div>
       <h1>${esc(c.name)}</h1>
@@ -372,7 +404,7 @@ export function family(key) {
   const mrows = Object.entries(medals).sort((a, b) => b[1][0] - a[1][0] || b[1][1] - a[1][1] || b[1][2] - a[1][2]);
   const others = cf ? L.confeds.filter(x => x.id !== cf.id && L.competitions.some(c => c.type === 'confed' && c.confed === x.id)) : [];
   return `
-  <section class="feature small" style="--ec:${EVENT_COLORS[type]}"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a>${cf ? ` · <a href="#family-confed">Confederation Championships</a>` : ''}</div><h1>${esc(title)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>${(n => `${n} edition${n === 1 ? '' : 's'} completed`)(eds.filter(c => c.status === 'done').length)}</span>${cf ? `<span class="dot">·</span><a href="#confed-${cf.id}">${esc(cf.short)} →</a>` : ''}</div></div>${cf ? `<div class="fb-badge">${confBadge(cf.id, { link: false })}</div>` : trophy(type, 84)}</section>
+  <section class="feature small" style="--ec:${EVENT_COLORS[type]}" data-mark="${esc(cf ? cf.short : HERO_MARKS[type] || '')}"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a>${cf ? ` · <a href="#family-confed">Confederation Championships</a>` : ''}</div><h1>${esc(title)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>${(n => `${n} edition${n === 1 ? '' : 's'} completed`)(eds.filter(c => c.status === 'done').length)}</span>${cf ? `<span class="dot">·</span><a href="#confed-${cf.id}">${esc(cf.short)} →</a>` : ''}</div></div>${cf ? `<div class="fb-badge">${confBadge(cf.id, { link: false })}</div>` : trophy(type, 84)}</section>
   ${others.length ? `<div class="chips" style="margin:-4px 0 14px">${others.map(x => `<a class="chip" href="#family-confed-${x.id}">${esc(x.champ || x.short + ' Championship')}</a>`).join('')}</div>` : ''}
   <div class="ov-grid">
   ${f.qual ? `<section class="card"><h2>Editions</h2><div class="table-wrap"><table><thead><tr><th>Edition</th><th>Host</th><th>Qualified</th><th>For</th></tr></thead><tbody>${eds.map(c => `<tr class="clickable" data-href="#c-${c.id}"><td class="b">${c.year} ${esc(c.confed ? L.confeds.find(x => x.id === c.confed)?.short || '' : '')}</td><td>${c.host ? team(c.host, { link: false, size: 18 }) : ''}</td><td>${c.status === 'done' ? (c.qualified || []).map(q => team(q, { size: 18 })).join(' ') : statusBadge(c)}</td><td class="small muted">${esc(qualTarget(c))}</td></tr>`).join('')}</tbody></table></div></section>` : ''}
@@ -401,7 +433,7 @@ function confedChampsIndex(f) {
         <dt>Next</dt><dd>${next ? `${next.year} · ${next.host ? esc(N(next.host).name) : 'host to be named'}` : '—'}</dd>
         <dt>Editions</dt><dd>${done.length}</dd></dl></a>`;
   }).join('');
-  return `<section class="feature small" style="--ec:${EVENT_COLORS.confed}"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a></div><h1>${esc(f.name)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>One championship per confederation</span></div></div>${trophy('confed', 84)}</section>
+  return `<section class="feature small" style="--ec:${EVENT_COLORS.confed}" data-mark="CH"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a></div><h1>${esc(f.name)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>One championship per confederation</span></div></div>${trophy('confed', 84)}</section>
     <div class="fam-grid">${cards}</div>`;
 }
 
@@ -421,7 +453,7 @@ function cupIndex(f) {
         <dt>Most League A titles</dt><dd>${best ? `${team(best[0], { link: false })} <span class="muted">× ${best[1]}</span>` : '—'}</dd>
         <dt>Seasons</dt><dd>${new Set(eds.filter(c => c.status === 'done').map(c => c.year)).size}</dd></dl></a>`;
   }).join('');
-  return `<section class="feature small" style="--ec:${EVENT_COLORS.confedcup}"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a></div><h1>${esc(f.name)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>One per confederation</span></div></div>${trophy('confedcup', 84)}</section>
+  return `<section class="feature small" style="--ec:${EVENT_COLORS.confedcup}" data-mark="NL"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a></div><h1>${esc(f.name)}</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>One per confederation</span></div></div>${trophy('confedcup', 84)}</section>
     <div class="fam-grid">${cards}</div>`;
 }
 
@@ -451,7 +483,7 @@ function cupHistory(f, cfId) {
     return `<tr><td class="b">${y}</td><td>${ds.map(c => `<div class="cup-line"><a href="#c-${c.id}" class="b">${divLetter(c.division)}</a> ${c.status === 'done' ? `${team(c.placements[0], { size: 18 })}${c.qualified?.length ? ` <span class="small good">${c.division === 0 ? 'CC' : '▲'} ${c.qualified.map(x => esc(x)).join(', ')}</span>` : ''}${c.relegated?.length ? ` <span class="small bad">▼ ${c.relegated.map(x => esc(x)).join(', ')}</span>` : ''}` : statusBadge(c)}</div>`).join('')}</td></tr>`;
   };
   return `
-  <section class="feature small" style="--ec:${EVENT_COLORS.confedcup}"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a> · <a href="#family-confedcup">Continental Nations Leagues</a></div><h1>${esc(cf.short)} Nations League</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>${(n => `${n} season${n === 1 ? '' : 's'} completed`)(new Set(eds.filter(c => c.status === 'done' && c.division === 0).map(c => c.year)).size)}</span><span class="dot">·</span><a href="#confed-${cf.id}">${esc(cf.short)} →</a></div></div><div class="fb-badge">${confBadge(cf.id, { link: false })}</div></section>
+  <section class="feature small" style="--ec:${EVENT_COLORS.confedcup}" data-mark="NL"><div class="fb-main"><div class="fb-kicker"><a href="#competitions">Competitions</a> · <a href="#family-confedcup">Continental Nations Leagues</a></div><h1>${esc(cf.short)} Nations League</h1><div class="fb-meta"><span>${esc(f.every)}</span><span class="dot">·</span><span>${(n => `${n} season${n === 1 ? '' : 's'} completed`)(new Set(eds.filter(c => c.status === 'done' && c.division === 0).map(c => c.year)).size)}</span><span class="dot">·</span><a href="#confed-${cf.id}">${esc(cf.short)} →</a></div></div><div class="fb-badge">${confBadge(cf.id, { link: false })}</div></section>
   ${others.length ? `<div class="chips" style="margin:-4px 0 14px">${others.map(x => `<a class="chip" href="#family-confedcup-${x.id}">${esc(x.short)} Cup</a>`).join('')}</div>` : ''}
   <div class="ov-grid">
     <section class="card"><h2>League A champions</h2><div class="table-wrap"><table><thead><tr><th>Season</th><th>Host</th><th>Champion</th><th>Runner-up</th><th>To the Challenger Cup</th><th>Relegated</th></tr></thead><tbody>
@@ -626,7 +658,7 @@ export function comp(id) {
   if (c.preview) body = `<section class="card hint-card"><p><b>Preview of next season.</b> This is how the ${c.year} event looks from today: the field is projected from this season's results and the world ranking, and qualifying still to be played isn't in it yet. Hosts not yet decided show as “to be decided”. Everything is set for real when the ${c.year} season begins.${c.type !== 'confedcup' ? ' You can already set the hosts, host cities, pool cities and format on the Format tab: they’re applied when the season begins.' : ''}${c.planned ? ' <b>Your planned changes are included.</b>' : ''}</p></section>` + body;
   const isCur = c.year === L.year && !c.preview;
   return `
-  <section class="feature small" style="--ec:${EVENT_COLORS[c.type]}">
+  <section class="feature small" style="--ec:${EVENT_COLORS[c.type]}" data-mark="${esc(heroMark(c))}">
     <div class="fb-main"><div class="fb-kicker"><a href="#family-${(c.type === 'confed' || c.type === 'confedcup') && c.confed ? `${c.type}-${c.confed}` : c.type}">${esc(compLabel(c))}</a> · ${c.year}</div><h1>${esc(c.name)}</h1>
       <div class="fb-meta">${c.host ? flag(c.host, 26) : ''}<span>${hostLine(c)}</span><span class="dot">·</span><span>${eventDates(c)}</span><span class="dot">·</span>${c.preview ? '<span class="badge">Preview</span>' : statusBadge(c)}</div></div>
     <div class="fb-side">
@@ -1412,7 +1444,7 @@ export function confed(id) {
   const ttl = {};
   titles(L).forEach(t => (ttl[t.code] = t));
   return `
-  <section class="feature small" style="--ec:${confedColor(id)}"><div class="fb-main"><div class="fb-kicker"><a href="#confeds">Confederations</a></div><h1>${esc(cf.name)}</h1><div class="fb-meta"><span>${mem.length} member associations</span><span class="dot">·</span><span>World Cup places ${L.settings.worldCupSlots[id] || 0}</span><span class="dot">·</span><span>Olympic places ${L.settings.olympicSlots[id] || 0}</span></div></div><span class="cc-mark big">${esc(cf.short)}</span></section>
+  <section class="feature small" style="--ec:${confedColor(id)}" data-mark="${esc(L.confeds.find(c => c.id === id)?.short || id)}"><div class="fb-main"><div class="fb-kicker"><a href="#confeds">Confederations</a></div><h1>${esc(cf.name)}</h1><div class="fb-meta"><span>${mem.length} member associations</span><span class="dot">·</span><span>World Cup places ${L.settings.worldCupSlots[id] || 0}</span><span class="dot">·</span><span>Olympic places ${L.settings.olympicSlots[id] || 0}</span></div></div><span class="cc-mark big">${esc(cf.short)}</span></section>
   <div class="ov-grid">
     <section class="card"><h2>Members</h2><div class="table-wrap"><table><thead><tr><th class="c">${esc(cf.short)}</th><th class="c">World</th><th>Nation</th><th class="num">Points</th><th class="num">Strength</th><th>Last 5</th><th class="c">Titles</th></tr></thead><tbody>
       ${mem.map((n, i) => `<tr class="clickable" data-href="#nation-${n.code}"><td class="pos">${i + 1}</td><td class="c muted">${worldRank(n.code)}</td><td>${team(n.code)}</td><td class="num">${fmt(n.points, 0)}</td><td class="num">${overall(n)}</td><td>${formPills(n.code)}</td><td class="c">${ttl[n.code]?.confed || ''}</td></tr>`).join('')}
@@ -1499,7 +1531,7 @@ export function office(tab = 'tournaments') {
         <div class="opts">
           ${optField('World Championship size', `Host${s.worldCupDefending !== false ? ' + reigning champion' : ''} + ${slotTotal(s.worldCupSlots)} continental places + the rest by world ranking`, num('st-wcsize', s.worldCupSize, 4, 48))}
           ${optField('Olympics size', `Host + ${fd ? `${fd} from the ${s.olympicFeeder.from === 'vwc' ? 'World Cup' : 'World Championship'} + ` : ''}${slotTotal(s.olympicSlots)} continental places + ${lcqPlan(L, 'OG2000').places} from the qualification tournament${+s.olympicRanking ? ` + ${s.olympicRanking} by world ranking` : ''}`, num('st-ogsize', s.olympicsSize, 4, 48))}
-          ${optField(`${L.year >= 2018 ? 'VNL' : L.gender === 'women' ? 'Grand Prix' : 'World League'} size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
+          ${optField(`VNL size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>

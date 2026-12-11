@@ -465,4 +465,20 @@ for (const gender of ['men', 'women']) {
   advanceYear(L);
   ok(L.competitions.find(c => c.id === '2003-CUP-EU-A')?.entrants.includes('SCG'), 'Serbia and Montenegro take relegated Yugoslavia\'s place in League A');
 }
+{
+  // VNL preliminary round: 12 matches each, never against the same team twice; hosts in their own pools.
+  for (const g of ['men', 'women']) {
+    const L = createLeague(31, g);
+    for (let y = 2000; y < 2006; y++) {
+      simulate(L, 'year');
+      const nl = L.competitions.find(c => c.id === `${y}-NL`);
+      const pre = nl.matches.filter(m => /^Week/.test(m.stage));
+      const pairs = new Set(pre.map(m => [m.home, m.away].sort().join('-')));
+      ok(pairs.size === pre.length, `${g} ${y} VNL: no team meets another twice`);
+      ok(nl.entrants.every(t => pre.filter(m => m.home === t || m.away === t).length === 12), `${g} ${y} VNL: 12 matches each`);
+      ok((nl.weekHosts || []).every((wk, w) => wk.every((h, p) => !h || !nl.entrants.includes(h.code) || pre.some(m => m.stage === `Week ${w + 1} · Pool ${'ABC'[p]}` && (m.home === h.code || m.away === h.code)))), `${g} ${y} VNL: hosts play in their own pools`);
+      advanceYear(L);
+    }
+  }
+}
 console.log(`ok — ${checks} checks`);

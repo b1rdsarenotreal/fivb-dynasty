@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210232239';
-import { applyForm, revertForm } from './form.js?v=20261210232239';
-import { vnlPoolHosts } from './editions.js?v=20261210232239';
-import { shuffle } from './rng.js?v=20261210232239';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210232854';
+import { applyForm, revertForm } from './form.js?v=20261210232854';
+import { vnlPoolHosts } from './editions.js?v=20261210232854';
+import { shuffle } from './rng.js?v=20261210232854';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -1259,9 +1259,76 @@ export function planWeekHosts(league, comp, teams = comp.entrants) {
   return comp.weekHosts;
 }
 
+/**
+ * The rounds one weekly pool plays: `k` rounds in which nobody plays twice, chosen so as
+ * few pairs as possible have met before (all of the round robin when k covers it).
+ */
+function poolRounds(pl, k, met, key) {
+  const rr = roundRobin(pl);
+  const repOf = r => r.filter(([a, b]) => met.has(key(a, b))).length;
+  if (k >= rr.length || pl.length > 8) {
+    const pick = rr.map(r => ({ r, rep: repOf(r) })).sort((a, b) => a.rep - b.rep).slice(0, k);
+    return { rounds: pick.map(x => x.r), rep: pick.reduce((a, x) => a + x.rep, 0) };
+  }
+  // Every round the pool could play (everyone paired; one team sits out when the pool is odd).
+  const all = [];
+  const rec = (rest, cur, bye) => {
+    if (!rest.length) { all.push({ pairs: cur.slice(), bye }); return; }
+    if (rest.length === 1) { if (bye == null) all.push({ pairs: cur.slice(), bye: rest[0] }); return; }
+    const [a, ...others] = rest;
+    if (rest.length % 2 && bye == null) rec(others, cur, a);
+    for (let i = 0; i < others.length; i++) { cur.push([a, others[i]]); rec(others.filter((_, j) => j !== i), cur, bye); cur.pop(); }
+  };
+  rec(pl, [], null);
+  for (const m of all) { m.rep = repOf(m.pairs); m.keys = m.pairs.map(([a, b]) => key(a, b)); }
+  all.sort((a, b) => a.rep - b.rep);
+  let best = null, steps = 0;
+  const pickRounds = (from, chosen, used, byes, rep) => {
+    if (best && rep >= best.rep) return;
+    if (chosen.length === k) { best = { rounds: chosen.map(m => m.pairs), rep }; return; }
+    for (let i = from; i < all.length && steps < 20000; i++) {
+      steps++;
+      const m = all[i];
+      if (m.keys.some(x => used.has(x)) || (m.bye && byes.has(m.bye))) continue;
+      m.keys.forEach(x => used.add(x)); if (m.bye) byes.add(m.bye);
+      pickRounds(i + 1, [...chosen, m], used, byes, rep + m.rep);
+      m.keys.forEach(x => used.delete(x)); if (m.bye) byes.delete(m.bye);
+      if (best && !best.rep) return;
+    }
+  };
+  pickRounds(0, [], new Set(), new Set(), 0);
+  if (!best) return { rounds: rr.slice(0, k), rep: rr.slice(0, k).reduce((a, r) => a + repOf(r), 0) };
+  return best;
+}
+
+/**
+ * Split the week's teams into pools so that every pool can play its rounds without a
+ * repeat: in a pool of n where each team plays k, a team may have met at most n-1-k of
+ * its pool-mates before. Depth-first, with a step limit; null if no split is found.
+ */
+function splitPools(order, sizes, forced, k, met, key) {
+  const pools = sizes.map((_, i) => (forced[i] ? [forced[i]] : []));
+  const metIn = (pl, c) => pl.filter(x => met.has(key(x, c))).length;
+  let steps = 0;
+  const place = idx => {
+    if (idx === order.length) return true;
+    if (++steps > 5000) return false;
+    const c = order[idx];
+    for (let p = 0; p < pools.length; p++) {
+      const pl = pools[p], slack = sizes[p] - 1 - k;
+      if (pl.length >= sizes[p] || metIn(pl, c) > slack) continue;
+      if (pl.some(x => met.has(key(x, c)) && metIn(pl, x) + 1 > slack)) continue;
+      pl.push(c);
+      if (place(idx + 1)) return true;
+      pl.pop();
+    }
+    return false;
+  };
+  return place(0) ? pools : null;
+}
+
 function weekFixtures(league, comp, spec, gi, day) {
   const teams = comp.groups[gi].teams.slice();
-  const met = new Set();
   const key = (a, b) => (a < b ? `${a}|${b}` : `${b}|${a}`);
   const hosted = {};
   let last = day;
@@ -1273,37 +1340,50 @@ function weekFixtures(league, comp, spec, gi, day) {
   const sizes = Array.from({ length: cnt }, (_, i) => (i < cnt - 1 ? P : teams.length - P * (cnt - 1)));
   // VNL pool hosts (real where known); a host whose team plays is in its own pool.
   const wh = comp.type === 'nationsleague' && spec.venue !== 'host' ? planWeekHosts(league, comp, teams) : null;
-  for (let w = 0; w < W; w++) {
-    const forced = (wh?.[w] || []).map((h, i, arr) => (h && teams.includes(h.code) && arr.findIndex(x => x && x.code === h.code) === i ? h.code : null));
-    // Pools for the week: the split with the fewest repeat meetings (of many tries).
-    let best = null;
-    for (let t = 0; t < 240; t++) {
-      const order = shuffle(league, teams).filter(c => !forced.includes(c));
-      const pools = sizes.map((_, i) => (forced[i] ? [forced[i]] : []));
-      let k = 0;
-      pools.forEach((pl, i) => { while (pl.length < sizes[i] && k < order.length) pl.push(order[k++]); });
-      let rep = 0;
-      for (const pl of pools) for (let i = 0; i < pl.length; i++) for (let j = i + 1; j < pl.length; j++) if (met.has(key(pl[i], pl[j]))) rep++;
-      if (!best || rep < best.rep) best = { pools, rep };
-      if (!rep && perWeek >= P - 1) break;
-    }
-    best.pools.forEach((pl, pi) => {
-      // Rounds of the pool's round robin: all of them, or the ones with the fewest repeats.
-      let rr = roundRobin(pl);
-      if (perWeek < rr.length) {
-        rr = rr.map(r => ({ r, rep: r.filter(([a, b]) => met.has(key(a, b))).length })).sort((a, b) => a.rep - b.rep).slice(0, perWeek).map(x => x.r);
+  const forcedOf = w => (wh?.[w] || []).map((h, i, arr) => (h && teams.includes(h.code) && arr.findIndex(x => x && x.code === h.code) === i ? h.code : null));
+  // Plan all the weeks first: pools and rounds with no repeat meetings (as in the real VNL,
+  // where nobody meets the same team twice), starting over if a later week can't manage it.
+  let plan = null;
+  for (let attempt = 0; attempt < 40 && !(plan && plan.rep === 0); attempt++) {
+    const met = new Set();
+    const weeks = [];
+    let total = 0;
+    for (let w = 0; w < W; w++) {
+      const forced = forcedOf(w);
+      let best = null;
+      for (let t = 0; t < 60; t++) {
+        const order = shuffle(league, teams).filter(c => !forced.includes(c));
+        let pools = splitPools(order, sizes, forced, perWeek, met, key);
+        if (!pools) {
+          pools = sizes.map((_, i) => (forced[i] ? [forced[i]] : []));
+          let k = 0;
+          pools.forEach((pl, i) => { while (pl.length < sizes[i] && k < order.length) pl.push(order[k++]); });
+        }
+        const plans = pools.map(pl => poolRounds(pl, perWeek, met, key));
+        const rep = plans.reduce((a, x) => a + x.rep, 0);
+        if (!best || rep < best.rep) best = { pools, plans, rep };
+        if (!rep) break;
       }
+      best.plans.forEach(pl => pl.rounds.forEach(r => r.forEach(([a, b]) => met.add(key(a, b)))));
+      weeks.push(best);
+      total += best.rep;
+    }
+    if (!plan || total < plan.rep) plan = { weeks, rep: total };
+  }
+  plan.weeks.forEach((best, w) => {
+    best.pools.forEach((pl, pi) => {
+      const rr = best.plans[pi].rounds;
       const set = wh?.[w]?.[pi];
       const host = set ? set.code : pl.slice().sort((a, b) => (hosted[a] || 0) - (hosted[b] || 0) || league.nations[b].points - league.nations[a].points)[0];
       hosted[host] = (hosted[host] || 0) + 1;
       const venue = spec.venue === 'host' && comp.host ? { code: comp.host, city: comp.city } : set ? { code: set.code, city: set.city } : { code: host, city: league.nations[host].city };
       rr.forEach((pairs, r) => pairs.forEach(([a, b]) => {
-        met.add(key(a, b));
-        newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: day + w * (spec.every || 7) + weekDayOffset(r, rr.length), venue });
-        last = Math.max(last, day + w * (spec.every || 7) + weekDayOffset(r, rr.length));
+        const d = day + w * (spec.every || 7) + weekDayOffset(r, rr.length);
+        newMatch(comp, { away: a, home: b, stage: `Week ${w + 1} · Pool ${String.fromCharCode(65 + pi)}`, group: gi, round: w * 10 + r + 1, day: d, venue });
+        last = Math.max(last, d);
       }));
     });
-  }
+  });
   return last;
 }
 

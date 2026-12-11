@@ -168,9 +168,12 @@ for (const gender of ['men', 'women']) {
   L.settings.confedQual.AS = { size: 8, direct: 4, format: 'groups' };
   L.settings.confedQual.EU = { size: 16, direct: 8, format: 'groups' };
   const n = refreshConfedQuals(L, ['AS', 'EU'], { force: true });
+  // The fields were earned in 2002's qualifiers: they stay, resized from the qualifiers' order, then the ranking.
+  const earned = cfId => { const q = L.competitions.find(c => c.id === `2002-CQ-${cfId}`); return q ? [...q.direct, ...q.qualified] : []; };
+  const cfOf = cfId => L.competitions.find(c => c.id === `2003-CF-${cfId}`);
   const asq = L.competitions.find(c => c.id === '2003-CQ-AS');
-  const euq = L.competitions.find(c => c.id === '2003-CQ-EU');
-  ok(n === 2 && asq && asq.places === 4 && euq && euq.places === 8, 'same-year qualifiers added for this year\'s championships');
+  ok(n === 2 && asq && asq.places === 4, 'same-year qualifiers added where the field was not earned yet');
+  ok(!L.competitions.some(c => c.id === '2003-CQ-EU') && cfOf('EU').entrants.every(c => earned('EU').includes(c) || L.nations[c].successorOf) && cfOf('EU').entrants.length === 16, 'an earned field keeps its teams (no second round of qualifying)');
   simulate(L, 'year');
   const as = L.competitions.find(c => c.id === '2003-CF-AS'), eu = L.competitions.find(c => c.id === '2003-CF-EU');
   ok(as.entrants.length === 8 && eu.entrants.length === 16 && as.status === 'done' && eu.status === 'done', 'championships played with the new fields');
@@ -405,5 +408,24 @@ for (const gender of ['men', 'women']) {
   advanceYear(L);
   const nl = L.competitions.find(c => c.id === '2001-NL');
   ok(nl.entrants.length === 16 && nl.entrants.includes(win), 'smaller VNL keeps the Challenger Cup winner');
+}
+{
+  // A championship whose qualifiers were played last season keeps the qualified teams when its
+  // format, size or qualifying rules are changed.
+  const L = createLeague(14, 'women');
+  for (const cf of ['EU']) L.settings.confedQual[cf] = { size: 12, direct: 4, format: 'playoffs' };
+  refreshConfedQuals(L, ['EU'], { force: true });
+  simulate(L, 'year'); advanceYear(L);
+  const q = L.competitions.find(c => c.id === '2000-CQ-EU');
+  const earned = [...q.direct, ...q.qualified];
+  const cf = () => L.competitions.find(c => c.id === '2001-CF-EU');
+  const has = () => earned.every(c => cf().entrants.includes(c));
+  ok(has(), 'EuroVolley field: the qualified teams');
+  editEvent(L, cf(), { size: 12, spec: { kind: 'groups', groups: 2, legs: 1, through: 4, ko: { third: true, classification: true } } });
+  ok(has() && cf().entrants.length === 12, 'still there after a format change');
+  refreshConfedQuals(L, ['EU'], { force: true });
+  ok(has() && cf().entrants.length === 12, 'still there after the qualifying rules are saved');
+  editEvent(L, cf(), { size: 14 });
+  ok(has() && cf().entrants.length === 14, 'a bigger field adds teams on top of the qualifiers');
 }
 console.log(`ok — ${checks} checks`);

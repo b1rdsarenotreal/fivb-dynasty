@@ -1,7 +1,7 @@
 // Dynamic ratings: every result nudges both nations' attack, serve & block and
 // defence a little, by how they did against what was expected, plus a touch of
 // luck. Changes are stored on the match so a cleared result undoes them exactly.
-import { normal } from './rng.js?v=20261210202532';
+import { normal } from './rng.js?v=20261210202859';
 
 const K = { olympics: 1.2, worldcup: 1.2, vwc: 1.1, gcc: 1.1, wcq: 0.8, coqt: 1, nlgroup: 0.8, confed: 1, nationsleague: 1, challenger: 0.9, lcq: 0.9, confedqual: 0.8, ccqual: 0.8, confedcup: 0.8, friendly: 0.5 };
 const clamp = (x, lo, hi) => Math.max(lo, Math.min(hi, x));

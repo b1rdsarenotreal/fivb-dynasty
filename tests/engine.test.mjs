@@ -39,7 +39,7 @@ for (const gender of ['men', 'women']) {
     ok(yearComplete(L), `${gender} ${y} completes`);
     const comps = yearCompetitions(L);
     const has = t => comps.some(c => c.type === t);
-    ok(has('worldcup') === isWorldChampYear(y), `${gender} ${y}: World Championship only in its years`);
+    ok(has('worldcup') === isWorldChampYear(y), `${gender} ${y}: World Cup only in its years`);
     ok(has('olympics') === isOlympicYear(y), `${gender} ${y}: Olympics only in its years`);
     ok(has('confed') === isConfedYear(y), `${gender} ${y}: continental championships only in their years`);
     ok(has('nationsleague'), `${gender} ${y}: VNL every year`);
@@ -64,7 +64,7 @@ for (const gender of ['men', 'women']) {
     const ogs = olympics(y);
     if (ogs) ok(comps.find(c => c.type === 'olympics').host === ogs.host, `${y}: Olympic host ${ogs.host}`);
     const wcs = worldChamp(gender, y);
-    if (wcs?.host) ok(comps.find(c => c.type === 'worldcup').host === wcs.host, `${y}: World Championship host ${wcs.host}`);
+    if (wcs?.host) ok(comps.find(c => c.type === 'worldcup').host === wcs.host, `${y}: World Cup host ${wcs.host}`);
     for (const c of comps) {
       for (const code of c.entrants) {
         const n = L.nations[code];
@@ -81,7 +81,7 @@ for (const gender of ['men', 'women']) {
       }
     }
     const wc = comps.find(c => c.type === 'worldcup');
-    if (wc) ok(wc.entrants.length === 32 && wc.groups.filter(g => !g.stage).length === 8 && wc.koRounds[0].length === 8, `${gender} ${y}: 32-team World Championship, 8 pools, round of 16`);
+    if (wc) ok(wc.entrants.length === 32 && wc.groups.filter(g => !g.stage).length === 8 && wc.koRounds[0].length === 8, `${gender} ${y}: 32-team World Cup, 8 pools, round of 16`);
     const og = comps.find(c => c.type === 'olympics');
     if (og) ok(og.entrants.length === 12 && og.groups.length === 3, `${gender} ${y}: 12 Olympic teams in 3 pools`);
     if (og && y > 2000) {
@@ -91,9 +91,9 @@ for (const gender of ['men', 'women']) {
     if (wc) {
       const v = Object.values(L.qualificationNotes[`WC${y}`]);
       const q = { CEV: 10, AVC: 5, PAVC: 6, CAVB: 3 };
-      ok(Object.entries(q).every(([k, n]) => v.filter(x => x.startsWith(k + ' #')).length === n), `${gender} ${y}: World Championship quotas from the continental championships`);
+      ok(Object.entries(q).every(([k, n]) => v.filter(x => x.startsWith(k + ' #')).length === n), `${gender} ${y}: World Cup quotas from the continental championships`);
     }
-    ok(has('worldcup') + has('olympics') + has('confed') === 1, `${gender} ${y}: one of Olympics, World Championship or continental championships`);
+    ok(has('worldcup') + has('olympics') + has('confed') === 1, `${gender} ${y}: one of Olympics, World Cup or continental championships`);
     if (y === 2022 || y === 2025) ok(!comps.some(c => c.entrants.includes('RUS')), `${y}: Russia suspended`);
     const ccWin = ccy.placements[0], nlLast = nl.placements[nl.placements.length - 1];
     advanceYear(L);
@@ -109,7 +109,7 @@ for (const gender of ['men', 'women']) {
 // ---------- format builder, byes and co-hosts ----------
 {
   const L = createLeague(11, 'men');
-  // Play to the 2002 World Championship and rebuild it: 5 groups (uneven), 7 through to a knockout (one bye),
+  // Play to the 2002 World Cup and rebuild it: 5 groups (uneven), 7 through to a knockout (one bye),
   // co-hosted by Italy (Rome) and Bulgaria (Sofia), final in Sofia, 30 teams.
   simulate(L, 'year'); advanceYear(L); simulate(L, 'year'); advanceYear(L);
   const wc = L.competitions.find(c => c.id === '2002-WC');
@@ -117,7 +117,7 @@ for (const gender of ['men', 'women']) {
     spec: { kind: 'groups', groups: 5, legs: 1, through: 7, round2: null, through2: 0, ko: { third: true, classification: false } }, saveDefault: true });
   ok(wc.entrants.length === 30 && wc.entrants.includes('ITA') && wc.entrants.includes('BUL'), 'co-hosts qualify; 30 teams');
   simulate(L, 'year');
-  ok(wc.status === 'done', 'custom World Championship completes');
+  ok(wc.status === 'done', 'custom World Cup completes');
   ok(wc.groups.filter(g => !g.stage).length === 5 && wc.groups.filter(g => !g.stage).map(g => g.teams.length).sort().join() === '6,6,6,6,6', '5 groups of 6');
   const gi = t => wc.groups.findIndex(g => g.teams.includes(t));
   ok(gi('ITA') !== gi('BUL'), 'co-hosts drawn into different groups');
@@ -137,7 +137,7 @@ for (const gender of ['men', 'women']) {
   ok(checkSpec({ kind: 'groups', groups: 7, through: 4, ko: {} }, 12).length > 0, 'impossible formats are refused');
   advanceYear(L); simulate(L, 'year'); advanceYear(L);
   const wc3 = L.competitions.find(c => c.id === '2006-WC');
-  ok(wc3.entrants.length === 30 && wc3.format.spec?.groups === 5, 'the next World Championship uses the saved default');
+  ok(wc3.entrants.length === 30 && wc3.format.spec?.groups === 5, 'the next World Cup uses the saved default');
 }
 // ---------- team counts for events still waiting on qualifying, and the VNL ----------
 {
@@ -253,7 +253,7 @@ for (const gender of ['men', 'women']) {
   ok(pan && pan.entrants.length === 12 && pan.entrants.some(c => ['BRA', 'ARG'].includes(c)) && pan.name.includes('Pan American Championship'), '12-team Pan American Championship');
 }
 {
-  // Office places: World Championship and Olympic continental places; the VNL's last team in the Challenger Cup.
+  // Office places: World Cup and Olympic continental places; the VNL's last team in the Challenger Cup.
   const L = createLeague(21, 'men');
   L.settings.worldCupSlots = { EU: 4, AS: 2, NC: 1, AF: 1 };
   L.settings.olympicSlots = { EU: 1, AS: 1, NC: 1, AF: 1 };
@@ -263,7 +263,7 @@ for (const gender of ['men', 'women']) {
   ok(cc.start > nl.start + 28, 'Challenger Cup after the VNL preliminary round');
   advanceYear(L); simulate(L, 'year'); advanceYear(L); simulate(L, 'year');
   const notes = Object.values(L.qualificationNotes.WC2002);
-  ok(notes.filter(v => /^CEV #/.test(v)).length === 4 && notes.filter(v => /^AVC #/.test(v)).length === 2, 'World Championship continental places from the Office');
+  ok(notes.filter(v => /^CEV #/.test(v)).length === 4 && notes.filter(v => /^AVC #/.test(v)).length === 2, 'World Cup continental places from the Office');
   while (L.year < 2004) { advanceYear(L); simulate(L, 'year'); }
   const og = Object.values(L.qualificationNotes.OG2004);
   ok(['CEV', 'AVC', 'PAVC', 'CAVB'].every(k => og.some(v => v.startsWith(k + ' #'))), 'Olympic continental places from the Office');

@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261210202532';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261210202532';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261210202859';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261210202859';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -134,7 +134,7 @@ export const DEFAULT_SETTINGS = {
   // Qualification slots (host gets an extra automatic slot; leftovers go to best-ranked wildcards)
   worldCupSlots: { EU: 10, AS: 5, NC: 6, AF: 3 },
   olympicSlots: { EU: 1, AS: 1, NC: 1, AF: 1 },
-  olympicFeeder: { from: null, places: 0 }, // places from an earlier event (World Cup, later the World Championship)
+  olympicFeeder: { from: null, places: 0 }, // places from an earlier event (World Cup, later the World Cup)
   olympicRanking: 0, // places by world ranking
   // Nations each confederation sends to the Last-Chance Qualifier (best not yet qualified at its championship).
   lcqWorldCup: { EU: 0, AS: 0, NC: 0, AF: 0 },
@@ -143,7 +143,7 @@ export const DEFAULT_SETTINGS = {
   // Which ranking counts: 'fivb' (the FIVB World Ranking, as used since 2020) or 'classic'
   // (the Elo formula below with placement bonuses). Both are kept up to date.
   rankingModel: 'fivb',
-  // FIVB match weight factors. Olympics, World Championship, VNL, continental championships
+  // FIVB match weight factors. Olympics, World Cup, VNL, continental championships
   // and annual continental events are the FIVB's own; the rest are set to fit.
   fivbWeights: {
     olympics: 50, worldcup: 50, nationsleague: 40, confed: 40, challenger: 35, lcq: 40, coqt: 40,

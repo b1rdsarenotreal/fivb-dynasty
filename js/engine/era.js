@@ -4,7 +4,7 @@
 import {
   COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear,
   worldChamp, olympics, continental, euroDirect, confedYearBefore, genderWord, majorName, nextOlympics,
-} from './editions.js?v=20261210202532';
+} from './editions.js?v=20261210202859';
 
 export { COPY_UNTIL, annualLeague, isWorldChampYear, isOlympicYear, isConfedYear, isVolleyWorldCupYear, isGrandChampionsYear, confedYearBefore, genderWord, majorName, nextOlympics };
 
@@ -13,7 +13,7 @@ export const START_YEAR = 2000;
 export const HISTORY_END = COPY_UNTIL;
 export const isChallengerYear = () => false;
 
-/** Host of a World Championship / Olympics (real ones to 2025, plus the announced Olympic hosts). */
+/** Host of a World Cup / Olympics (real ones to 2025, plus the announced Olympic hosts). */
 export function realHost(gender, key) {
   const y = +key.slice(2);
   const spec = key.startsWith('WC') ? worldChamp(gender, y) : olympics(y);
@@ -28,7 +28,7 @@ export function nextYear(y, test) {
 
 /**
  * Office settings for one season, taken from the real editions: field sizes and the
- * qualifying routes of the next World Championship and Olympics, and the European
+ * qualifying routes of the next World Cup and Olympics, and the European
  * Championship's qualifying. Applied every season up to COPY_UNTIL.
  */
 export function eraSettings(gender, y) {
@@ -63,7 +63,7 @@ export const VB_EVENT_DAYS = {
   nationsleague: 152,
   challenger: 178,
   olympics: 208, // ~July 27
-  worldcup: 236, // ~Aug 24 (World Championship)
+  worldcup: 236, // ~Aug 24 (World Cup)
   vwc: 305, // ~Nov 1 (World Cup, Japan)
   gcc: 316, // ~Nov 12 (Grand Champions Cup, Japan)
   coqt: 3, // continental Olympic qualifiers, early January
@@ -74,5 +74,5 @@ export const VB_EVENT_WINDOWS = {
   confedqualSameYear: [20, 50], // qualifiers in the championship year itself: January – February
   confed: [228, 258], // continental championships: late August – September
   confedqual: [14, 45], // European Championship qualifiers: January – February
-  wcq: [96, 128], // World Championship qualifiers: April – May, the year before
+  wcq: [96, 128], // World Cup qualifiers: April – May, the year before
 };

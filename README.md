@@ -37,17 +37,17 @@ A successor takes over its predecessor's ranking points.
 | **Challenger Cup** | Every year, after the VNL preliminary round | 8 teams, knockout: host, the VNL's last-placed team, the top of each continental League A |
 | **Continental Nations Leagues** | Every spring | Every nation outside the VNL, in Leagues A, B, C… per confederation with promotion and relegation |
 | **Olympics** | 2000, 2004, … | 12 teams in three pools of four, then quarterfinals. Host, the four continental champions of the year before, and seven from the Olympic Qualification Tournament (December of the year before: seven pools of four, winners qualify) |
-| **World Championship** | 2002, 2006, … | 32 teams in eight pools of four, then a round of 16. Host, reigning champion, each confederation's quota from its championship the year before (CEV 10, AVC 5, PAVC 6, CAVB 3) and the rest by world ranking |
+| **World Cup** | 2002, 2006, … | 32 teams in eight pools of four, then a round of 16. Host, reigning champion, each confederation's quota from its championship the year before (CEV 10, AVC 5, PAVC 6, CAVB 3) and the rest by world ranking |
 | **Continental championships** | Odd years from 2001 | EuroVolley 24 (qualifiers the year before), Asia 12, Pan America 12, Africa 13 |
 
-Real hosts are used where they fit: the Olympic hosts (Sydney 2000 … Brisbane 2032), the World Championship hosts of 2002-2022, the continental championship hosts of 2001-2025 and the VNL finals cities. Everything else is chosen in the game.
+Real hosts are used where they fit: the Olympic hosts (Sydney 2000 … Brisbane 2032), the World Cup hosts of 2002-2022, the continental championship hosts of 2001-2025 and the VNL finals cities. Everything else is chosen in the game.
 
 ## Changing an event (Format tab)
 
 Before an event's first result you can change, on its **Format** tab:
 
-- **Hosts & venues:** any number of host nations, each with its own city. Pools are shared out over the host cities, each co-host is drawn into its own group, and you choose where the knockout and medal matches are played. Co-hosts of a World Championship or Olympics qualify automatically.
-- **Teams:** the size of a World Championship, Olympics or continental championship (the field is rebuilt from qualifying and the ranking).
+- **Hosts & venues:** any number of host nations, each with its own city. Pools are shared out over the host cities, each co-host is drawn into its own group, and you choose where the knockout and medal matches are played. Co-hosts of a World Cup or Olympics qualify automatically.
+- **Teams:** the size of a World Cup, Olympics or continental championship (the field is rebuilt from qualifying and the ranking).
 - **Format:** any number of groups (sizes as even as possible: 30 teams in 4 groups gives 8, 8, 7, 7), single or double round robin, how many teams go through (top of each group plus the best of the next place), an optional second group round with results carried over, and a knockout of any size: when it isn't 2, 4, 8, 16 or 32, the top seeds get byes. Or a straight knockout, or a league table in weekly pools with finals (VNL style).
 - **Use for future events:** saves the format (and size) as the default for every later edition of that event; the Office lets you go back to the FIVB format.
 

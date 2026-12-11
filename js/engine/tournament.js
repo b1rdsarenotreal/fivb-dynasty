@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210202532';
-import { applyForm, revertForm } from './form.js?v=20261210202532';
-import { vnlPoolHosts, continental } from './editions.js?v=20261210202532';
-import { shuffle } from './rng.js?v=20261210202532';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210202859';
+import { applyForm, revertForm } from './form.js?v=20261210202859';
+import { vnlPoolHosts, continental } from './editions.js?v=20261210202859';
+import { shuffle } from './rng.js?v=20261210202859';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -12,7 +12,7 @@ export const RELEASE_GROUPS = {
   confedqual: 'Confederation Qualifiers',
   ccqual: 'Challenger Cup Qualifiers',
   confedcup: 'Continental Nations Leagues',
-  wcq: 'World Championship Qualifiers',
+  wcq: 'World Cup Qualifiers',
   coqt: 'Continental Olympic Qualifiers',
   nlgroup: 'Lower Groups',
 };

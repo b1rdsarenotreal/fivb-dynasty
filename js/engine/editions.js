@@ -1,7 +1,7 @@
 // The calendar, played from 2000: the VNL every year (18 teams, Final Eight) with the
 // Challenger Cup; a four-year cycle of the Olympics (2000, 2004…), a 32-team World
 // Championship two years later (2002, 2006…) and continental championships in the odd years
-// between. Real hosts are used where they fit (Olympic hosts, the World Championships of
+// between. Real hosts are used where they fit (Olympic hosts, the World Cups of
 // 2002-2022, the continental championships of 2001-2025, VNL finals); the rest are chosen in the game.
 //
 // Formats are lists of stages for tournament.js (see "Multi-stage formats" there). The tables
@@ -195,7 +195,7 @@ export function challengerCup(gender, y) {
   return { host: r ? r[0] : null, city: r ? r[1] : null, size: 8, format: { groups: 0, koSize: 8, thirdPlace: false }, start: 178 };
 }
 
-// ---------- World Championship ----------
+// ---------- World Cup ----------
 // [host, city, teams, format key]
 const WCH = {
   men: {
@@ -226,11 +226,11 @@ const WCH_FORMATS = {
   w2022: () => [pools(4), pools(2, { name: 'Second round', from: [{ top: 4 }], layout: 'merge', carry: true, letterFrom: 4 }), ko([{ top: 4 }])],
   k32: () => [pools(8), ko([{ top: 2 }])],
 };
-// Four-year cycle: Olympics (2000, 2004…), World Championship two years later (2002, 2006…),
+// Four-year cycle: Olympics (2000, 2004…), World Cup two years later (2002, 2006…),
 // continental championships in the odd years between (2001, 2003…).
 export const isWorldChampYear = y => y >= 2002 && y % 4 === 2;
 
-/** A World Championship: host, field size, format and qualification route. */
+/** A World Cup: host, field size, format and qualification route. */
 export function worldChamp(gender, y) {
   if (!isWorldChampYear(y)) return null;
   // Today's 32-team format; the real host of that year where there was one (2002-2022).
@@ -251,7 +251,7 @@ const OG_HOSTS = {
 };
 /**
  * An Olympic tournament and how its 12 places were filled:
- *   feeder: top finishers of the World Cup the autumn before (1992-2016), later the World Championship;
+ *   feeder: top finishers of the World Cup the autumn before (1992-2016), later the World Cup;
  *   confed: one continental place each, from the continental championships (1992) or the
  *           continental Olympic qualifiers in January of the Olympic year (1996-2016, 2020);
  *   wqt: the world Olympic qualification tournament (places, pools, year and day);
@@ -371,7 +371,7 @@ export function genderWord(gender) {
 }
 export function majorName(type, gender, y) {
   const g = genderWord(gender);
-  if (type === 'worldcup') return `${y} FIVB Volleyball ${g} World Championship`;
+  if (type === 'worldcup') return `${y} FIVB Volleyball ${g} World Cup`;
   if (type === 'olympics') return `${y} Olympic ${g} Volleyball Tournament`;
   if (type === 'vwc') return `${y} FIVB Volleyball ${g} World Cup`;
   if (type === 'gcc') return `${y} FIVB Volleyball ${g} World Grand Champions Cup`;

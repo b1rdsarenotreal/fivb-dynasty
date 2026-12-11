@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210202532';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210202532';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210202532';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210202532';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210202532';
-import { realHost } from './engine/era.js?v=20261210202532';
-import { bindLeague } from './ui.js?v=20261210202532';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210202532';
+} from './engine/league.js?v=20261210202859';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210202859';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210202859';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec } from './engine/editions.js?v=20261210202859';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210202859';
+import { realHost } from './engine/era.js?v=20261210202859';
+import { bindLeague } from './ui.js?v=20261210202859';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210202859';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210202532';
+} from './engine/records.js?v=20261210202859';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210202532';
+} from './ui.js?v=20261210202859';
 
 let L, S;
 export function bindViews(league, state) {
@@ -73,11 +73,11 @@ const N = c => L.nations[c];
 const pct = (w, l) => (w + l ? (w / (w + l)).toFixed(3).replace(/^0/, '') : '.000');
 const familyOf = k => FAMILIES.find(f => f.key === k);
 export function shortLabel(label) {
-  return label.replace(/^(?:19|20)(\d\d) /, "'$1 ").replace('Confederation Championships', 'Confeds').replace('World Championship', 'WCh').replace('Grand Champions Cup', 'GCC').replace('Olympic Qualification', 'OQT').replace('World League', 'WL').replace('Grand Prix', 'GP').replace('Confederation Qualifiers', 'Conf. Q').replace('Challenger Cup Qualifiers', 'CC Q').replace('Last-Chance Qualifier', 'LCQ').replace('Nations League', 'NL').replace('Challenger Cup', 'CC').replace('World Cup', 'WC').replace('Olympics', 'OG').replace(' Championship', '');
+  return label.replace(/^(?:19|20)(\d\d) /, "'$1 ").replace('Confederation Championships', 'Confeds').replace('World Cup', 'WC').replace('Grand Champions Cup', 'GCC').replace('Olympic Qualification', 'OQT').replace('World League', 'WL').replace('Grand Prix', 'GP').replace('Confederation Qualifiers', 'Conf. Q').replace('Challenger Cup Qualifiers', 'CC Q').replace('Last-Chance Qualifier', 'LCQ').replace('Nations League', 'NL').replace('Challenger Cup', 'CC').replace('World Cup', 'WC').replace('Olympics', 'OG').replace(' Championship', '');
 }
 function yearPhase(y) {
   if (isOlympicYear(y)) return 'Olympic year';
-  if (isWorldCupYear(y)) return 'World Championship year';
+  if (isWorldCupYear(y)) return 'World Cup year';
   if (isConfedYear(y)) return 'Continental championships year';
   return '';
 }
@@ -203,7 +203,7 @@ function openingDraws(day) {
 }
 
 // The big outlined letters behind each hero.
-const HERO_MARKS = { nationsleague: 'VNL', olympics: 'OG', worldcup: 'WCh', challenger: 'CC', lcq: 'OQT', friendly: 'FR', confedqual: 'Q', confed: 'CH', confedcup: 'NL' };
+const HERO_MARKS = { nationsleague: 'VNL', olympics: 'OG', worldcup: 'WC', challenger: 'CC', lcq: 'OQT', friendly: 'FR', confedqual: 'Q', confed: 'CH', confedcup: 'NL' };
 function heroMark(c) {
   if (c.type === 'confed' || c.type === 'confedcup' || c.type === 'confedqual') return confedShort(L, c.confed) || HERO_MARKS[c.type];
   return HERO_MARKS[c.type] || '';
@@ -228,7 +228,7 @@ function homeTiles(f, d) {
   const r = roadTo(L);
   if (r) {
     const confirmed = r.final ? r.size : r.fixed.length + r.rows.filter(x => x.decided).reduce((a, x) => a + x.picks.length, 0) + (r.feed?.decided ? r.feed.picks.length : 0) + (r.lcq?.qualified?.length || 0);
-    tiles.push(['#ffb020', `Road to ${r.isWC ? 'the World Championship' : r.city || 'the Olympics'}`, `${r.isWC ? 'World Championship' : 'Olympics'} ${r.year}`, `${r.size} teams · ${confirmed} confirmed`, r.comp ? `#c-${r.comp.id}` : '#honours', r.comp ? 'qual' : null, r.comp?.id]);
+    tiles.push(['#ffb020', `Road to ${r.isWC ? 'the World Cup' : r.city || 'the Olympics'}`, `${r.isWC ? 'World Cup' : 'Olympics'} ${r.year}`, `${r.size} teams · ${confirmed} confirmed`, r.comp ? `#c-${r.comp.id}` : '#honours', r.comp ? 'qual' : null, r.comp?.id]);
   }
   return `<div class="tiles">${tiles.map(([c, k, b, x, href, tab, id]) => `<a class="tile" style="--c:${c}" href="${href}"${tab ? ` data-act="open-comp" data-comp="${id}" data-tab="${tab}"` : ''}><small>${esc(k)}</small><b>${esc(b)}</b><span>${esc(x)}</span></a>`).join('')}</div>`;
 }
@@ -259,7 +259,7 @@ function featureBanner(c) {
 
 function roadCard(r) {
   const chip = (c, inn) => `<a class="qchip ${inn ? 'in' : 'proj'}" href="#nation-${c}">${flag(c, 20)}${esc(c)}</a>`;
-  return `<section class="card road"><div class="card-head"><h2>Road to ${esc(r.isWC ? 'the World Championship' : 'the Olympics')} ${r.year}</h2>${r.final ? `<a class="more" href="#c-${r.comp.id}">Field confirmed →</a>` : ''}</div>
+  return `<section class="card road"><div class="card-head"><h2>Road to ${esc(r.isWC ? 'the World Cup' : 'the Olympics')} ${r.year}</h2>${r.final ? `<a class="more" href="#c-${r.comp.id}">Field confirmed →</a>` : ''}</div>
     <p class="small muted" style="margin-top:0">${r.size} teams${r.host ? ` · host ${esc(N(r.host).name)} (${esc(r.city)}) qualifies automatically` : ''}.${r.final ? '' : ' Places not yet decided are projected from the world ranking.'}</p>
     <div class="road-rows">
     ${r.fixed.filter(x => x.why !== 'Host').map(x => `<div class="road-row"><span class="road-cf"><span class="cbadge" style="--cc:#b8860b">Holder</span><small>1 place</small></span><span class="road-picks">${chip(x.code, true)}</span><span class="small good">${esc(x.why)}</span></div>`).join('')}
@@ -625,7 +625,7 @@ function qualPlanText(plan) {
 
 function qualTarget(c) {
   if (!c.qualifiesFor) return '';
-  if (/^(WC|OG)\d{4}$/.test(c.qualifiesFor)) return c.qualifiesFor.startsWith('WC') ? `${c.qualifiesFor.slice(2)} World Championship` : c.qualifiesFor === 'OG2021' ? 'Tokyo 2020 Olympics' : `${c.qualifiesFor.slice(2)} Olympics`;
+  if (/^(WC|OG)\d{4}$/.test(c.qualifiesFor)) return c.qualifiesFor.startsWith('WC') ? `${c.qualifiesFor.slice(2)} World Cup` : c.qualifiesFor === 'OG2021' ? 'Tokyo 2020 Olympics' : `${c.qualifiesFor.slice(2)} Olympics`;
   const t = findCompetition(L, c.qualifiesFor);
   if (t) return t.name;
   const [yy, kind, cf] = c.qualifiesFor.split('-');
@@ -911,7 +911,7 @@ function majorQual(c) {
   {
     const host = L.hosts[c.qualifiesFor];
     const slots = (c.qualifiesFor.startsWith('WC') ? L.settings.worldCupSlots : L.settings.olympicSlots)[c.confed] || 0;
-    return `<section class="card"><h2>Qualification for the ${c.qualifiesFor.startsWith('WC') ? 'World Championship' : 'Olympics'} ${c.qualifiesFor.slice(2)}</h2><p>The top ${slots} ${esc(L.confeds.find(x => x.id === c.confed)?.short)} nation${slots === 1 ? '' : 's'} qualify${host && N(host)?.confed === c.confed ? `, not counting the host ${esc(N(host).name)}, who is already in` : ''}.</p>
+    return `<section class="card"><h2>Qualification for the ${c.qualifiesFor.startsWith('WC') ? 'World Cup' : 'Olympics'} ${c.qualifiesFor.slice(2)}</h2><p>The top ${slots} ${esc(L.confeds.find(x => x.id === c.confed)?.short)} nation${slots === 1 ? '' : 's'} qualify${host && N(host)?.confed === c.confed ? `, not counting the host ${esc(N(host).name)}, who is already in` : ''}.</p>
       ${c.status === 'done' ? `<div class="flag-grid">${c.placements.map(code => (qualTag(c, code) ? `<a class="fcell" href="#nation-${code}">${flag(code, 48)}<b>${esc(N(code).name)}</b><small>${qualTag(c, code)}</small></a>` : '')).join('')}</div>` : '<p class="muted">Decided when the championship ends.</p>'}</section>`;
   }
 }
@@ -1212,7 +1212,7 @@ export function ranking() {
         <ul class="small explain">
           <li><b>EMR</b>, the expected match result: before each match the two scores give the odds of every set score. The gap Δ = 8 × (WR<sub>1</sub> − WR<sub>2</sub>) ÷ 1000 shifts a normal curve with cut-points ${FIVB_CUTS.join(', ')}; EMR is the average of the set score values under those odds (between −2 and +2).</li>
           <li><b>SSV</b>, the set score value: 3–0 +2, 3–1 +1.5, 3–2 +1, 2–3 −1, 1–3 −1.5, 0–3 −2.</li>
-          <li><b>MWF</b>, the match weight: Olympics and World Championship ${L.settings.fivbWeights.olympics}/${L.settings.fivbWeights.worldcup}, VNL ${L.settings.fivbWeights.nationsleague}, continental championships ${L.settings.fivbWeights.confed}, continental cups and qualifiers ${L.settings.fivbWeights.confedcup}${L.settings.fivbWeights.friendly ? `, friendlies ${L.settings.fivbWeights.friendly}` : '; friendlies don’t count'}.</li>
+          <li><b>MWF</b>, the match weight: Olympics and World Cup ${L.settings.fivbWeights.olympics}/${L.settings.fivbWeights.worldcup}, VNL ${L.settings.fivbWeights.nationsleague}, continental championships ${L.settings.fivbWeights.confed}, continental cups and qualifiers ${L.settings.fivbWeights.confedcup}${L.settings.fivbWeights.friendly ? `, friendlies ${L.settings.fivbWeights.friendly}` : '; friendlies don’t count'}.</li>
           <li>A team that wins never loses points: if it did worse than expected it still gains 0.01.</li>
           <li>A team with no counting matches in the past two years loses 50 points.</li>
           <li>There are no placement bonuses: every point comes from matches.</li>
@@ -1305,7 +1305,7 @@ function admitPanel() {
 }
 
 function honourText(t) {
-  return [t.olympics && `${t.olympics}× Olympic gold`, t.worldcup && `${t.worldcup}× World Championship`, t.nationsleague && `${t.nationsleague}× Nations League`, t.confed && `${t.confed}× confed`].filter(Boolean).join(' · ');
+  return [t.olympics && `${t.olympics}× Olympic gold`, t.worldcup && `${t.worldcup}× World Cup`, t.nationsleague && `${t.nationsleague}× Nations League`, t.confed && `${t.confed}× confed`].filter(Boolean).join(' · ');
 }
 function honourIcons(t) {
   return [['olympics', t.olympics], ['worldcup', t.worldcup], ['nationsleague', t.nationsleague], ['confed', t.confed]].filter(x => x[1]).map(([k, v]) => `<span title="${familyOf(k).short}">${trophy(k, 16)}${v}</span>`).join('');
@@ -1351,7 +1351,7 @@ function nationOverview(code) {
     <div><b>${all.w}-${all.l}</b><small>All-time W-L</small></div>
     <div><b>${pct(all.w, all.l)}</b><small>Win pct.</small></div>
     <div><b>${app.olympics}</b><small>Olympic appearances</small></div>
-    <div><b>${app.worldcup}</b><small>World Championship appearances</small></div>
+    <div><b>${app.worldcup}</b><small>World Cup appearances</small></div>
     <div><b>${t ? t.olympics + t.worldcup + t.nationsleague + t.confed + t.challenger : 0}</b><small>Titles</small></div>
     <div>${formPills(code, 5)}<small>Last 5</small></div>
   </div>
@@ -1365,7 +1365,7 @@ function nationOverview(code) {
     <div class="stack">
       <section class="card"><h2>Team strength</h2>${ratingBars(n)}<p class="small muted">The tick marks the start of ${L.year}. Strength drifts toward the program's potential (${Math.round(n.potential)}) between seasons.</p></section>
       <section class="card"><h2>Ranking history</h2>${rankChart(series, hist.map(h => shortLabel(h.label)), { w: 520, h: 260 })}</section>
-      <section class="card"><h2>Honours</h2>${t ? `<div class="hon-list">${[['olympics', t.olympics, 'Olympic gold'], ['worldcup', t.worldcup, 'World Championship'], ['nationsleague', t.nationsleague, 'Nations League'], ['confed', t.confed, 'Confederation title'], ['challenger', t.challenger, 'Challenger Cup']].filter(x => x[1]).map(([k, v, l]) => `<div>${trophy(k, 36)}<b>${v}</b><span>${l}${v > 1 && !l.endsWith('gold') ? 's' : ''}</span></div>`).join('')}</div>` : '<p class="muted">No titles yet.</p>'}</section>
+      <section class="card"><h2>Honours</h2>${t ? `<div class="hon-list">${[['olympics', t.olympics, 'Olympic gold'], ['worldcup', t.worldcup, 'World Cup'], ['nationsleague', t.nationsleague, 'Nations League'], ['confed', t.confed, 'Confederation title'], ['challenger', t.challenger, 'Challenger Cup']].filter(x => x[1]).map(([k, v, l]) => `<div>${trophy(k, 36)}<b>${v}</b><span>${l}${v > 1 && !l.endsWith('gold') ? 's' : ''}</span></div>`).join('')}</div>` : '<p class="muted">No titles yet.</p>'}</section>
     </div>
   </div>`;
 }
@@ -1424,14 +1424,14 @@ function nationEdit(code) {
 export function confeds() {
   const latest = id => L.competitions.filter(c => c.type === 'confed' && c.confed === id && c.status === 'done').pop();
   return `
-  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · championships every odd year; the champions go to the next Olympics, and each confederation's quota to the World Championship</span></div>
+  <div class="page-head"><h1>Confederations</h1><span class="sub">${L.confeds.length} continental bodies · championships every odd year; the champions go to the next Olympics, and each confederation's quota to the World Cup</span></div>
   <div class="conf-grid">${L.confeds.map(cf => {
     const mem = rankingTable(L, cf.id);
     const ch = latest(cf.id);
     return `<a class="card conf-card" href="#confed-${cf.id}" style="--cc:${confedColor(cf.id)}">
       <div class="cc-top"><span class="cc-mark">${esc(cf.short)}</span><div><b>${esc(cf.name)}</b><small>${mem.length} member associations</small></div></div>
       <div class="cc-flags">${mem.slice(0, 14).map(n => flag(n.code, 30)).join('')}${mem.length > 14 ? `<span class="muted small">+${mem.length - 14}</span>` : ''}</div>
-      <dl><dt>Top ranked</dt><dd>${mem[0] ? team(mem[0].code, { link: false, rank: true }) : '—'}</dd><dt>Champion</dt><dd>${ch ? `${team(ch.placements[0], { link: false })} <span class="muted small">${ch.year}</span>` : '—'}</dd><dt>World Championship / Olympic places</dt><dd>${L.settings.worldCupSlots[cf.id] || 0} / ${L.settings.olympicSlots[cf.id] || 0}</dd></dl></a>`;
+      <dl><dt>Top ranked</dt><dd>${mem[0] ? team(mem[0].code, { link: false, rank: true }) : '—'}</dd><dt>Champion</dt><dd>${ch ? `${team(ch.placements[0], { link: false })} <span class="muted small">${ch.year}</span>` : '—'}</dd><dt>World Cup / Olympic places</dt><dd>${L.settings.worldCupSlots[cf.id] || 0} / ${L.settings.olympicSlots[cf.id] || 0}</dd></dl></a>`;
   }).join('')}</div>`;
 }
 
@@ -1463,7 +1463,7 @@ export function honours() {
   const t = titles(L).filter(x => x.medals.some(Boolean)).sort((a, b) => b.medals[0] - a.medals[0] || b.medals[1] - a.medals[1] || b.medals[2] - a.medals[2]);
   const hosts = Object.entries(L.hosts).sort((a, b) => a[0].slice(2) - b[0].slice(2));
   const years = [...new Set(L.competitions.map(c => c.year))].sort((a, b) => b - a);
-  const cols = [['olympics', 'Olympics'], ['worldcup', 'World Champs'], ['nationsleague', 'VNL'], ...L.confeds.map(c => ['cf:' + c.id, c.short])];
+  const cols = [['olympics', 'Olympics'], ['worldcup', 'World Cup'], ['nationsleague', 'VNL'], ...L.confeds.map(c => ['cf:' + c.id, c.short])];
   const find = (y, k) => L.competitions.find(c => c.year === y && (k.startsWith('cf:') ? c.type === 'confed' && c.confed === k.slice(3) : c.type === k));
   return `
   <div class="page-head"><h1>Honours</h1><span class="sub">Every champion since ${L.settings.startYear || 2000} · ${L.gender === 'women' ? "Women's" : "Men's"} national teams</span></div>
@@ -1471,8 +1471,8 @@ export function honours() {
     ${years.map(y => `<tr><td class="b">${y}</td>${cols.map(([k]) => { const c = find(y, k); return `<td>${!c ? '<span class="muted">—</span>' : c.status === 'done' ? `<a class="hcell" href="#c-${c.id}">${flag(c.placements[0], 24)}<span>${esc(c.placements[0])}</span></a>` : `<a href="#c-${c.id}" class="small">${c.status === 'active' ? 'Live' : 'To come'}</a>`}</td>`; }).join('')}</tr>`).join('')}
   </tbody></table></div></section>
   <div class="ov-grid">
-    <section class="card"><h2>World Championship &amp; Olympic medal table</h2>${t.length ? `<table><thead><tr><th>Nation</th><th class="num">🥇</th><th class="num">🥈</th><th class="num">🥉</th><th class="num">Total</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.medals[0]}</td><td class="num">${x.medals[1]}</td><td class="num">${x.medals[2]}</td><td class="num">${x.medals[0] + x.medals[1] + x.medals[2]}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No World Championship or Olympics completed yet.</p>'}</section>
-    <section class="card"><h2>Hosts</h2><table><tbody>${hosts.map(([k, c]) => { const cc = L.competitions.find(x => x.id === `${k.slice(2)}-${k.slice(0, 2)}`); return `<tr><td class="b">${k.slice(2)}</td><td>${k.startsWith('WC') ? 'World Championship' : 'Olympics'}</td><td>${team(c)}</td><td class="muted">${esc(L.hostCities?.[k] || N(c)?.city || '')}</td><td>${cc?.status === 'done' ? `🏆 ${team(cc.placements[0], { full: false, size: 18 })}` : ''}</td></tr>`; }).join('')}</tbody></table></section>
+    <section class="card"><h2>World Cup &amp; Olympic medal table</h2>${t.length ? `<table><thead><tr><th>Nation</th><th class="num">🥇</th><th class="num">🥈</th><th class="num">🥉</th><th class="num">Total</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.medals[0]}</td><td class="num">${x.medals[1]}</td><td class="num">${x.medals[2]}</td><td class="num">${x.medals[0] + x.medals[1] + x.medals[2]}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No World Cup or Olympics completed yet.</p>'}</section>
+    <section class="card"><h2>Hosts</h2><table><tbody>${hosts.map(([k, c]) => { const cc = L.competitions.find(x => x.id === `${k.slice(2)}-${k.slice(0, 2)}`); return `<tr><td class="b">${k.slice(2)}</td><td>${k.startsWith('WC') ? 'World Cup' : 'Olympics'}</td><td>${team(c)}</td><td class="muted">${esc(L.hostCities?.[k] || N(c)?.city || '')}</td><td>${cc?.status === 'done' ? `🏆 ${team(cc.placements[0], { full: false, size: 18 })}` : ''}</td></tr>`; }).join('')}</tbody></table></section>
   </div>`;
 }
 
@@ -1485,10 +1485,10 @@ export function records() {
   const gl = g => `<span class="who"><span class="vs">${team(g.match.away, { full: false, size: 18 })} <b>${g.match.result.away}–${g.match.result.home}</b> ${team(g.match.home, { full: false, size: 18 })}</span><small class="muted">${g.comp.year} ${esc(g.comp.short)} · ${esc(g.match.stage)}</small></span>`;
   return `
   <div class="page-head"><h1>Records &amp; Statistics</h1><span class="sub">${fmt(rb.totalGames)} international matches since ${L.settings.startYear || 2000} · ${fmt(rb.fiveSetters)} went to five sets</span></div>
-  <section class="card"><h2>Most titles</h2>${t.length ? `<div class="table-wrap"><table><thead><tr><th>Nation</th><th class="num">Olympics</th><th class="num">World Champs</th><th class="num">VNL</th><th class="num">Continental</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.olympics || ''}</td><td class="num b">${x.worldcup || ''}</td><td class="num">${x.nationsleague || ''}</td><td class="num">${x.confed || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No titles yet.</p>'}</section>
+  <section class="card"><h2>Most titles</h2>${t.length ? `<div class="table-wrap"><table><thead><tr><th>Nation</th><th class="num">Olympics</th><th class="num">World Cup</th><th class="num">VNL</th><th class="num">Continental</th></tr></thead><tbody>${t.map(x => `<tr><td>${team(x.code)}</td><td class="num b">${x.olympics || ''}</td><td class="num b">${x.worldcup || ''}</td><td class="num">${x.nationsleague || ''}</td><td class="num">${x.confed || ''}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No titles yet.</p>'}</section>
   <div class="rec-grid">
     ${recCard('Ranking releases at No. 1', top.map(([c, n]) => `<li><span class="who">${team(c)}</span><span class="val">${n}</span></li>`))}
-    ${recCard('World Championship + Olympic appearances', apps.map(a => `<li><span class="who">${team(a.code)}<small class="muted">${a.worldcup} World Champs · ${a.olympics} Olympics</small></span><span class="val">${a.worldcup + a.olympics}</span></li>`))}
+    ${recCard('World Cup + Olympic appearances', apps.map(a => `<li><span class="who">${team(a.code)}<small class="muted">${a.worldcup} World Cup · ${a.olympics} Olympics</small></span><span class="val">${a.worldcup + a.olympics}</span></li>`))}
     ${recCard('Most one-sided matches <small class="muted">(points margin)</small>', rb.biggest.map(g => `<li>${gl(g)}<span class="val">+${g.margin}</span></li>`))}
     ${recCard('Longest matches <small class="muted">(total points)</small>', rb.marathons.map(g => `<li>${gl(g)}<span class="val">${g.total}</span></li>`))}
     ${recCard('Longest sets', rb.longestSets.map(g => `<li><span class="who"><span class="vs">${team(g.match.away, { full: false, size: 18 })} <b>${g.a}–${g.h}</b> ${team(g.match.home, { full: false, size: 18 })}</span><small class="muted">Set ${g.set} · ${g.comp.year} ${esc(g.comp.short)} · ${esc(g.match.stage)}</small></span><span class="val"><a href="#" data-act="box" data-id="${g.match.id}" class="small">Report</a></span></li>`))}
@@ -1518,7 +1518,7 @@ export function office(tab = 'tournaments') {
       const lcq = ['OG'].map(k => { const pl = lcqPlan(L, k + '2000'); return `<b>Olympic Qualification Tournament:</b> ${pl.places ? `${pl.size} teams play for ${pl.places} place${pl.places === 1 ? '' : 's'} (${pl.format.koSize ? `${pl.format.groups} groups then a ${pl.format.koSize}-team knockout` : `${pl.format.groups} pool${pl.format.groups === 1 ? '' : 's'}, ${pl.places >= 4 ? 'each pool winner qualifies' : 'the best qualify'}`})` : 'none (every place is handed out)'}`; });
       const fd = s.olympicFeeder?.from ? +s.olympicFeeder.places || 0 : 0;
       return `<section class="card"><div class="card-head"><h2>Confederations &amp; places</h2></div>
-        <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th>Name</th><th>Short</th><th class="num">Members</th><th class="num">World Champs</th><th class="num">Olympics</th><th class="num" title="Teams sent to the Olympic Qualification Tournament">OQT</th><th></th></tr></thead><tbody>
+        <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th>Name</th><th>Short</th><th class="num">Members</th><th class="num">World Cup</th><th class="num">Olympics</th><th class="num" title="Teams sent to the Olympic Qualification Tournament">OQT</th><th></th></tr></thead><tbody>
         ${L.confeds.map(c => `<tr><td>${confBadge(c.id, { link: false })}</td>
           <td><input data-cf="${c.id}" data-field="name" value="${esc(c.name)}" style="width:100%;min-width:220px"></td>
           <td><input data-cf="${c.id}" data-field="short" value="${esc(c.short)}" style="width:6em"></td>
@@ -1529,13 +1529,13 @@ export function office(tab = 'tournaments') {
           <td class="c"><button class="btn sm ghost danger" data-act="remove-confed" data-id="${c.id}" title="Dissolve ${esc(c.short)}">Dissolve</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="opts">
-          ${optField('World Championship size', `Host${s.worldCupDefending !== false ? ' + reigning champion' : ''} + ${slotTotal(s.worldCupSlots)} continental places + the rest by world ranking`, num('st-wcsize', s.worldCupSize, 4, 48))}
-          ${optField('Olympics size', `Host + ${fd ? `${fd} from the ${s.olympicFeeder.from === 'vwc' ? 'World Cup' : 'World Championship'} + ` : ''}${slotTotal(s.olympicSlots)} continental places + ${lcqPlan(L, 'OG2000').places} from the qualification tournament${+s.olympicRanking ? ` + ${s.olympicRanking} by world ranking` : ''}`, num('st-ogsize', s.olympicsSize, 4, 48))}
+          ${optField('World Cup size', `Host${s.worldCupDefending !== false ? ' + reigning champion' : ''} + ${slotTotal(s.worldCupSlots)} continental places + the rest by world ranking`, num('st-wcsize', s.worldCupSize, 4, 48))}
+          ${optField('Olympics size', `Host + ${fd ? `${fd} from the ${s.olympicFeeder.from === 'vwc' ? 'World Cup' : 'World Cup'} + ` : ''}${slotTotal(s.olympicSlots)} continental places + ${lcqPlan(L, 'OG2000').places} from the qualification tournament${+s.olympicRanking ? ` + ${s.olympicRanking} by world ranking` : ''}`, num('st-ogsize', s.olympicsSize, 4, 48))}
           ${optField(`VNL size`, 'Teams in the yearly league', num('st-nl', s.nationsLeagueSize, 8, 24, 2))}
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>
-          <p>Olympic places not handed to the host, the World Cup (later the World Championship), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. The <b>OQT</b> column sets how many teams each confederation sends: its best finishers at the continental championship that haven't already qualified.</p>`)}
+          <p>Olympic places not handed to the host, the World Cup (later the World Cup), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. The <b>OQT</b> column sets how many teams each confederation sends: its best finishers at the continental championship that haven't already qualified.</p>`)}
         ${saveBar('save-settings', 'Save')}
       </section>
       <section class="card"><div class="card-head"><h2>Found a confederation</h2></div>
@@ -1582,7 +1582,7 @@ export function office(tab = 'tournaments') {
     rankings() {
       const types = ['olympics', 'worldcup', 'confed', 'nationsleague', 'challenger', 'friendly'];
       const fivb = isFivb(L);
-      const fw = [['olympics', 'Olympics'], ['worldcup', 'World Championship'], ['nationsleague', 'Nations League'], ['confed', 'Continental championships'], ['challenger', 'Challenger Cup'], ['lcq', 'Olympic qualification'], ['confedcup', 'Continental cups'], ['confedqual', 'Continental qualifiers'], ['friendly', 'Friendlies']];
+      const fw = [['olympics', 'Olympics'], ['worldcup', 'World Cup'], ['nationsleague', 'Nations League'], ['confed', 'Continental championships'], ['challenger', 'Challenger Cup'], ['lcq', 'Olympic qualification'], ['confedcup', 'Continental cups'], ['confedqual', 'Continental qualifiers'], ['friendly', 'Friendlies']];
       const model = `<section class="card"><div class="card-head"><h2>Ranking model</h2></div>
         <div class="opts"><label class="check"><input type="radio" name="st-model" value="fivb" ${fivb ? 'checked' : ''}> <b>FIVB World Ranking</b> <small class="muted">The real formula used since 2020: odds of every set score, match weights, winners never lose points.</small></label>
         <label class="check"><input type="radio" name="st-model" value="classic" ${fivb ? '' : 'checked'}> <b>Classic</b> <small class="muted">The Elo formula with placement bonuses and confederation strength.</small></label></div>
@@ -1590,7 +1590,7 @@ export function office(tab = 'tournaments') {
         ${fivb ? `<div class="table-wrap"><table class="office-table"><thead><tr><th>Competition</th><th class="num">Match weight</th></tr></thead><tbody>
           ${fw.map(([t, l]) => `<tr><td class="b">${l}</td><td class="num"><input type="number" min="0" max="100" data-fivbw="${t}" value="${L.settings.fivbWeights[t] ?? 30}" style="width:4.5em"></td></tr>`).join('')}
         </tbody></table></div>
-        ${howItWorks('The FIVB’s own weights: Olympics and World Championship 50, Nations League and continental championships 40, annual continental events 30. Challenger Cup and Olympic qualification are set to fit (35 and 40), and friendlies don’t count.')}` : ''}
+        ${howItWorks('The FIVB’s own weights: Olympics and World Cup 50, Nations League and continental championships 40, annual continental events 30. Challenger Cup and Olympic qualification are set to fit (35 and 40), and friendlies don’t count.')}` : ''}
         ${saveBar('save-formula', 'Save ranking rules')}
       </section>`;
       if (fivb) return model;
@@ -1617,10 +1617,10 @@ export function office(tab = 'tournaments') {
       const allNations = Object.values(L.nations).sort((a, b) => a.name.localeCompare(b.name));
       const dateOf = d => new Date(Date.UTC(L.year, 0, d)).toISOString().slice(5, 10);
       const WINDOW_NAMES = { confedcup: 'Continental Nations Leagues', confedqualSameYear: 'Qualifiers in the championship year', confed: 'Confederation championships', confedqual: 'Qualifiers for next year' };
-      return `<section class="card"><div class="card-head"><h2>World Championship &amp; Olympic hosts</h2></div>
+      return `<section class="card"><div class="card-head"><h2>World Cup &amp; Olympic hosts</h2></div>
         <p class="small muted">Left on “Award automatically”, a host is chosen a year ahead (not from the last host's confederation). Hosts qualify automatically; a tournament that has started can't change host.</p>
         <div class="table-wrap"><table class="office-table"><thead><tr><th>Edition</th><th>Host nation</th><th>Host city</th><th></th></tr></thead><tbody>
-        ${majors.map(k => { const open = majorOpen(L, k); const h = L.hosts[k]; return `<tr><td class="b">${k.startsWith('WC') ? 'World Championship' : 'Olympics'} ${k.slice(2)}</td>
+        ${majors.map(k => { const open = majorOpen(L, k); const h = L.hosts[k]; return `<tr><td class="b">${k.startsWith('WC') ? 'World Cup' : 'Olympics'} ${k.slice(2)}</td>
           <td>${open ? `<select data-host="${k}"><option value="">Award automatically</option>${allNations.map(n => `<option value="${n.code}" ${n.code === h ? 'selected' : ''}>${esc(n.name)}</option>`).join('')}</select>` : team(h)}</td>
           <td>${open ? `<input data-hostcity="${k}" value="${esc(L.hostCities?.[k] || '')}" placeholder="${esc(h ? N(h)?.city || '' : 'Capital or main city')}">` : esc(hostCityName(k, h))}</td>
           <td class="small muted">${majorComp(L, k) ? (open ? 'On the calendar' : 'Under way') : ''}</td></tr>`; }).join('')}

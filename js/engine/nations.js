@@ -7,7 +7,7 @@
 //   options: { from, to, into, susp: [[from, to|null]], city, tz, flag: [orient, c1, c2, c3] }
 //     from/to: first and last season the team existed; into: who inherits its ranking points.
 //     susp: seasons it was barred from FIVB events (to: null = still barred).
-// The curves are a rough reading of results (Olympic, World Championship, World League,
+// The curves are a rough reading of results (Olympic, World Cup, World League,
 // Grand Prix and continental finishes); edit any nation in the game.
 
 export const CONFEDS = [

@@ -1,12 +1,12 @@
 // Shared UI pieces: flags, team links, match rows, brackets, charts, timeline.
-import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210202532';
-import { rankingTable } from './engine/rankings.js?v=20261210202532';
-import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261210202532';
-import { winProbability } from './engine/sim.js?v=20261210202532';
-import { formatTime } from './engine/time.js?v=20261210202532';
-import { FLAGS } from './flags.js?v=20261210202532';
-import { WORLD_FLAGS } from './world.js?v=20261210202532';
-import { setScores } from './engine/sim.js?v=20261210202532';
+import { dayDate, dayLabel, overall, confedInfo } from './engine/league.js?v=20261210202859';
+import { rankingTable } from './engine/rankings.js?v=20261210202859';
+import { winnerOf, koRoundDay, stagedSpan } from './engine/tournament.js?v=20261210202859';
+import { winProbability } from './engine/sim.js?v=20261210202859';
+import { formatTime } from './engine/time.js?v=20261210202859';
+import { FLAGS } from './flags.js?v=20261210202859';
+import { WORLD_FLAGS } from './world.js?v=20261210202859';
+import { setScores } from './engine/sim.js?v=20261210202859';
 
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 export const fmt = (x, d = 0) => (x ?? 0).toLocaleString('en-US', { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -18,9 +18,9 @@ export const EVENT_COLORS = {
   wcq: '#7a4fa0', coqt: '#a04f7a', nlgroup: '#5b7fd8',
 };
 export const EVENT_LABEL = {
-  olympics: 'Olympics', worldcup: 'World Champs', nationsleague: 'VNL', challenger: 'Challenger Cup', confed: 'Continental', friendly: 'Friendly',
+  olympics: 'Olympics', worldcup: 'World Cup', nationsleague: 'VNL', challenger: 'Challenger Cup', confed: 'Continental', friendly: 'Friendly',
   lcq: 'Olympic Qual.', confedqual: 'Continental Qual.', ccqual: 'CC Qualifier', confedcup: 'Continental NL', vwc: 'World Cup', gcc: 'Grand Champions',
-  wcq: 'WCh Qual.', coqt: 'Olympic Qual.', nlgroup: 'Lower Group',
+  wcq: 'WC Qual.', coqt: 'Olympic Qual.', nlgroup: 'Lower Group',
 };
 /** The yearly league is the World League / Grand Prix before 2018. */
 const labelFor = comp => (comp.type === 'nationsleague' || comp.type === 'nlgroup' ? comp.short : EVENT_LABEL[comp.type]);
@@ -123,13 +123,13 @@ export function compLabel(comp) {
   if (comp.type === 'ccqual') return `Challenger Cup qualifying · ${cfShort(comp)}`;
   if (comp.type === 'confedcup') return `${cfShort(comp)} Nations League · League ${'ABCDEFGHIJ'[comp.division] || comp.division + 1}`;
   if (comp.type === 'lcq') return 'Olympic Qualification Tournament';
-  if (comp.type === 'wcq') return `World Championship qualifying · ${cfShort(comp)}`;
+  if (comp.type === 'wcq') return `World Cup qualifying · ${cfShort(comp)}`;
   if (comp.type === 'coqt') return `Continental Olympic qualifying · ${cfShort(comp)}`;
   if (comp.type === 'nlgroup') return comp.short;
   return comp.type === 'nationsleague' ? comp.short : EVENT_LABEL[comp.type];
 }
 export function eventBadge(comp) {
-  const label = comp.type === 'confed' ? cfShort(comp) : comp.type === 'wcq' ? `WCh Q ${cfShort(comp)}` : comp.type === 'coqt' ? `OG Q ${cfShort(comp)}` : comp.type === 'confedqual' ? `${cfShort(comp)} Qual.` : comp.type === 'ccqual' ? `CC Qual. ${cfShort(comp)}` : comp.type === 'confedcup' ? `${cfShort(comp)} Cup ${'ABCDEFGHIJ'[comp.division] || ''}` : labelFor(comp);
+  const label = comp.type === 'confed' ? cfShort(comp) : comp.type === 'wcq' ? `WC Q ${cfShort(comp)}` : comp.type === 'coqt' ? `OG Q ${cfShort(comp)}` : comp.type === 'confedqual' ? `${cfShort(comp)} Qual.` : comp.type === 'ccqual' ? `CC Qual. ${cfShort(comp)}` : comp.type === 'confedcup' ? `${cfShort(comp)} Cup ${'ABCDEFGHIJ'[comp.division] || ''}` : labelFor(comp);
   return `<span class="ev-badge" style="--ec:${EVENT_COLORS[comp.type]}">${esc(label)}</span>`;
 }
 export function statusBadge(c) {

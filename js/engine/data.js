@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261210210708';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261210210708';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261210211536';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261210211536';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -72,6 +72,7 @@ export const NATION_STYLE = {
   KOR: ['d', '#ffffff', '#cd2e3a', null, 'Seoul'],
   INA: ['h', '#ce1126', '#ffffff', null, 'Jakarta'],
   HKG: ['d', '#de2910', '#ffffff', null, 'Hong Kong'],
+  MAC: ['d', '#00785e', '#fbd116', '#ffffff', 'Macau'],
   SGP: ['h', '#ef3340', '#ffffff', null, 'Singapore'],
   IND: ['h', '#ff9933', '#ffffff', '#138808', 'New Delhi'],
   FIJ: ['h', '#68bfe5', '#012169', null, 'Suva'],

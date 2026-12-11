@@ -1,4 +1,4 @@
-import { hashStr } from './rng.js?v=20261210210708';
+import { hashStr } from './rng.js?v=20261210211536';
 // Local start times for every match, using each venue's real time zone
 // (IANA names, so daylight saving is handled by the browser's Intl API).
 
@@ -14,7 +14,7 @@ export const NATION_TZ = {
   SUI: 'Europe/Zurich', CRO: 'Europe/Zagreb', SLO: 'Europe/Ljubljana', HUN: 'Europe/Budapest', TUR: 'Europe/Istanbul',
   FIN: 'Europe/Helsinki', BUL: 'Europe/Sofia', SRB: 'Europe/Belgrade',
   JPN: 'Asia/Tokyo', AUS: 'Australia/Sydney', TPE: 'Asia/Taipei', CHN: 'Asia/Shanghai', NZL: 'Pacific/Auckland', PHI: 'Asia/Manila',
-  KOR: 'Asia/Seoul', INA: 'Asia/Jakarta', HKG: 'Asia/Hong_Kong', SGP: 'Asia/Singapore', IND: 'Asia/Kolkata', FIJ: 'Pacific/Fiji',
+  KOR: 'Asia/Seoul', INA: 'Asia/Jakarta', HKG: 'Asia/Hong_Kong', MAC: 'Asia/Macau', SGP: 'Asia/Singapore', IND: 'Asia/Kolkata', FIJ: 'Pacific/Fiji',
   THA: 'Asia/Bangkok', PNG: 'Pacific/Port_Moresby', GUM: 'Pacific/Guam', MAS: 'Asia/Kuala_Lumpur', SAM: 'Pacific/Apia',
   PAK: 'Asia/Karachi', SRI: 'Asia/Colombo',
   RSA: 'Africa/Johannesburg', BOT: 'Africa/Gaborone', ZIM: 'Africa/Harare', ZAM: 'Africa/Lusaka', UGA: 'Africa/Kampala',

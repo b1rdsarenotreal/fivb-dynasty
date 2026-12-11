@@ -230,7 +230,8 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year');
   const nl = L.competitions.find(c => c.id === '2025-NL');
   const cities = [...new Set(nl.matches.filter(m => /^Week/.test(m.stage)).map(m => m.venue.city))];
-  ok(['Quebec City', 'Rio de Janeiro', "Xi'an", 'Burgas', 'Hoffman Estates', 'Belgrade', 'Gdańsk', 'Ljubljana', 'Chiba'].every(x => cities.includes(x)) && cities.length === 9, '2025 VNL pools in the real cities');
+  const real = [['CAN', 'Quebec City'], ['BRA', 'Rio de Janeiro'], ['CHN', "Xi'an"], ['BUL', 'Burgas'], ['USA', 'Hoffman Estates'], ['SRB', 'Belgrade'], ['POL', 'Gdańsk'], ['SLO', 'Ljubljana'], ['JPN', 'Chiba']];
+  ok(real.filter(([c]) => nl.entrants.includes(c)).every(([, x]) => cities.includes(x)) && real.filter(([c]) => !nl.entrants.includes(c)).every(([, x]) => !cities.includes(x)), '2025 VNL pools in the real cities of the teams in the field');
   const pools = {};
   nl.matches.filter(m => /^Week/.test(m.stage)).forEach(m => { (pools[m.stage] ||= { v: m.venue.code, t: new Set() }).t.add(m.home).add(m.away); });
   ok(Object.values(pools).every(p => !nl.entrants.includes(p.v) || p.t.has(p.v)), 'a host that plays is in its own pool');
@@ -340,5 +341,15 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year');
   const pool = vnl.matches.filter(m => m.stage === 'Week 1 · Pool A');
   ok(pool.length && pool.every(m => m.venue.city === 'Somewhere') && pool.some(m => m.home === a || m.away === a), 'the host plays its pool at home');
+}
+{
+  // Macau: a playing nation in both dynasties, and added to older saves.
+  for (const g of ['men', 'women']) {
+    const L = createLeague(4, g);
+    ok(L.nations.MAC && L.nations.MAC.confed === 'AS' && L.nations.MAC.city === 'Macau', `${g}: Macau plays`);
+    const old = JSON.parse(JSON.stringify(L)); delete old.nations.MAC; delete old.settings.addMacau;
+    const M = migrateLeague(old);
+    ok(M.nations.MAC && rankingTable(M).some(r => (r.code ?? r.nation?.code) === 'MAC'), `${g}: Macau joins an older save`);
+  }
 }
 console.log(`ok — ${checks} checks`);

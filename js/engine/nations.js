@@ -86,6 +86,7 @@ export const VB_NATIONS = [
   ['PHI', 'Philippines', 'AS', '1990:46 2025:54', '1990:50 2025:56', { city: 'Manila' }],
   ['INA', 'Indonesia', 'AS', '1990:52 2024:56', '1990:46 2024:52', { city: 'Jakarta' }],
   ['HKG', 'Hong Kong', 'AS', '1990:44', '1990:48'],
+  ['MAC', 'Macau', 'AS', '1990:39', '1990:37', { city: 'Macau' }],
   ['KSA', 'Saudi Arabia', 'AS', '1990:50', '1990:28', { start: { women: null } }],
   ['UAE', 'United Arab Emirates', 'AS', '1990:46', '2008:26', { start: { women: 2008 } }],
   ['BRN', 'Bahrain', 'AS', '1990:50', '2008:28', { start: { women: 2008 } }],

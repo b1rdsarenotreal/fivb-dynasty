@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210210708';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210210708';
-import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210210708';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210210708';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210210708';
-import { confedStages, genericStages } from './editions.js?v=20261210210708';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210210708';
-import { simulateGame } from './sim.js?v=20261210210708';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210210708';
-import { WORLD } from '../world.js?v=20261210210708';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210210708';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261210211536';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261210211536';
+import { initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261210211536';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261210211536';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261210211536';
+import { confedStages, genericStages } from './editions.js?v=20261210211536';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261210211536';
+import { simulateGame } from './sim.js?v=20261210211536';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261210211536';
+import { WORLD } from '../world.js?v=20261210211536';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261210211536';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1286,6 +1286,17 @@ export function migrateLeague(league) {
   fill(league.settings, defaults);
   league.gender ||= 'men';
   if (league.nations) { refreshAllPoints(league); syncRankHistory(league); } // older saves move to the FIVB World Ranking
+  if (!league.settings.addMacau && league.nations) {
+    // Macau joins saves made before it was added.
+    league.settings.addMacau = 1;
+    const meta = NATION_META.MAC;
+    if (meta && !league.nations.MAC) {
+      const n = (league.nations.MAC = makeNation(league, { code: 'MAC', name: meta.name, confed: meta.confed, ovr: Math.round(curveAt(meta.curve[league.gender], league.year)) }));
+      n.seed.year = league.year;
+      fitSeed(league, n);
+      refreshPoints(league, n);
+    }
+  }
   if (!league.settings.wcName && league.nations) {
     // The World Championship is called the World Cup.
     league.settings.wcName = 1;

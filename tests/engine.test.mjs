@@ -1,6 +1,7 @@
 // Engine test: plays both dynasties from 2000 to 2032 on today's FIVB structure and checks
 // the calendar, the fields, the hosts and the scoring.  Run: npm test
 import assert from 'node:assert/strict';
+import { scheduleDay } from '../js/engine/time.js';
 import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, migrateLeague } from '../js/engine/league.js';
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
@@ -477,6 +478,23 @@ for (const gender of ['men', 'women']) {
       ok(pairs.size === pre.length, `${g} ${y} VNL: no team meets another twice`);
       ok(nl.entrants.every(t => pre.filter(m => m.home === t || m.away === t).length === 12), `${g} ${y} VNL: 12 matches each`);
       ok((nl.weekHosts || []).every((wk, w) => wk.every((h, p) => !h || !nl.entrants.includes(h.code) || pre.some(m => m.stage === `Week ${w + 1} · Pool ${'ABC'[p]}` && (m.home === h.code || m.away === h.code)))), `${g} ${y} VNL: hosts play in their own pools`);
+      advanceYear(L);
+    }
+  }
+}
+{
+  // The gold medal match is the last game of every event: last day, latest start (after the bronze and placement games).
+  for (const g of ['men', 'women']) {
+    const L = createLeague(41, g);
+    for (let y = 2000; y < 2006; y++) {
+      simulate(L, 'year');
+      for (const c of L.competitions.filter(c => c.year === y)) {
+        const f = c.matches.find(m => m.ko && !m.classif && m.stage === 'Final');
+        if (!f) continue;
+        const games = L.competitions.flatMap(cc => cc.matches.filter(m => m.day === f.day).map(match => ({ comp: cc, match })));
+        const sch = scheduleDay(L, y, games);
+        ok(c.matches.every(m => m === f || m.day < f.day || (m.day === f.day && sch.get(m.id).utc < sch.get(f.id).utc)), `${c.id}: the final is the last game`);
+      }
       advanceYear(L);
     }
   }

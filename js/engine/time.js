@@ -1,4 +1,4 @@
-import { hashStr } from './rng.js?v=20261210232854';
+import { hashStr } from './rng.js?v=20261210233424';
 // Local start times for every match, using each venue's real time zone
 // (IANA names, so daylight saving is handled by the browser's Intl API).
 
@@ -132,19 +132,32 @@ export function scheduleDay(league, year, games) {
     const byId = (a, b) => a.id.localeCompare(b.id, undefined, { numeric: true });
     const rank = m => groupOrder(league, m)?.get(m.id) ?? 0;
     const grp = ms.filter(m => !m.ko).sort((a, b) => rank(a) - rank(b) || byId(a, b));
-    const ko = ms.filter(m => m.ko).sort((a, b) => (a.neutral === b.neutral ? 0 : a.neutral ? -1 : 1) || a.round - b.round || byId(a, b));
+    const ko = ms.filter(m => m.ko).sort((a, b) => isFinal(a) - isFinal(b) || (a.neutral === b.neutral ? 0 : a.neutral ? -1 : 1) || a.round - b.round || byId(a, b));
+    // The gold medal match is always the last game, on its own in the closing slot.
+    const fin = ko.length && isFinal(ko[ko.length - 1]) && ms.length > 1 ? ko.pop() : null;
     const ordered = [...grp, ...ko];
     // Up to four starts a day per field (10:30 AM to 6:00 PM); busier venues use parallel fields.
     const n = ordered.length;
     const fields = Math.ceil(n / 4);
+    const end = fin ? LAST_START - SLOT : LAST_START;
     ordered.forEach((m, i) => {
-      const local = LAST_START - Math.floor((n - 1 - i) / fields) * SLOT;
+      const local = end - Math.floor((n - 1 - i) / fields) * SLOT;
       const tz = venueTz(league, m);
       out.set(m.id, { utc: localToUtc(year, m.day, local, tz), local, tz, city: venueCity(league, m) });
     });
+    if (fin) { const tz = venueTz(league, fin); out.set(fin.id, { utc: localToUtc(year, fin.day, LAST_START, tz), local: LAST_START, tz, city: venueCity(league, fin) }); }
+  }
+  // Across venues too: an event's final starts after every other game of that event that day.
+  for (const g of games) {
+    if (!isFinal(g.match)) continue;
+    const f = out.get(g.match.id);
+    const others = games.filter(x => x !== g && x.comp === g.comp).map(x => out.get(x.match.id)?.utc ?? -Infinity);
+    const latest = Math.max(-Infinity, ...others);
+    if (f && f.utc <= latest) { const shift = Math.ceil((latest - f.utc) / 60000) + SLOT; out.set(g.match.id, { ...f, utc: f.utc + shift * 60000, local: f.local + shift }); }
   }
   return out;
 }
+const isFinal = m => (m.ko && !m.classif && m.stage === 'Final' ? 1 : 0);
 
 const fmtCache = {};
 export function formatTime(utcMs, tz) {

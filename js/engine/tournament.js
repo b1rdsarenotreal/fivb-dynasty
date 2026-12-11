@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210232854';
-import { applyForm, revertForm } from './form.js?v=20261210232854';
-import { vnlPoolHosts } from './editions.js?v=20261210232854';
-import { shuffle } from './rng.js?v=20261210232854';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210233424';
+import { applyForm, revertForm } from './form.js?v=20261210233424';
+import { vnlPoolHosts } from './editions.js?v=20261210233424';
+import { shuffle } from './rng.js?v=20261210233424';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -1069,7 +1069,10 @@ function advanceTrack(league, comp, key) {
   const last = t.rounds[t.rounds.length - 1].map(id => getMatch(comp, id));
   if (!last.every(m => m.result) || last.some(m => m.place)) return;
   const round = currentMaxRound(comp) + 1;
-  const day = Math.max(...last.map(m => m.day)) + 1 + koRest(comp);
+  let day = Math.max(...last.map(m => m.day)) + 1 + koRest(comp);
+  // Placement games never run past the final's day.
+  const size = comp.koPlan ? comp.koPlan.length * 2 : (comp.koRounds?.[0]?.length || 0) * 2;
+  if (size >= 2 && comp.koStart != null) day = Math.min(day, Math.max(koRoundDay(comp, Math.round(Math.log2(size)) - 1), Math.max(...last.map(m => m.day)) + 1));
   const venue = koVenue(league, comp);
   const add = (away, home, stage, place) => {
     const m = newMatch(comp, { away, home, stage, round, ko: true, day, venue });

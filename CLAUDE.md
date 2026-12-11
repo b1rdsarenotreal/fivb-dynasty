@@ -15,6 +15,7 @@
 - Confederations: CEV, AVC, CAVB and the Pan American Volleyball Confederation (PAVC, id `NC`: NORCECA + CSV). Older saves merge at their next season (`mergeAmericas`); `FORMER_CONFEDS` keeps the CSV for history.
 - VNL pyramid: last-placed VNL team relegated, Challenger Cup (8, knockout) winner promoted; everyone else plays its continental Nations League (`type: 'confedcup'`, League A, B, C… with promotion/relegation; top of each League A → Challenger Cup).
 - VNL pool hosts: real ones in `VNL_POOLS` (`js/engine/editions.js`), the usual hosts in `VNL_REGULARS` for other years; only teams in that VNL host pools, editable in the Format tab (`editEvent` `weekHosts`/`finals`). World Ranking: FIVB 2020 formula by default (`settings.rankingModel`), classic Elo kept alongside.
+- Qualifying playoffs (confederation qualifiers, format `playoffs`): one match per tie, 14 days after the last group match (`PLAYOFF_GAP_DAYS`), at the home of the higher world-ranked team of each tie.
 - History: `js/engine/nations.js` (rating curves, dissolutions, suspensions; `start: { women: 2007 }` delays one side's first season, `null` = no team; `START_ORDER` sets the real Jan 2000 ranking order for new dynasties), `js/engine/era.js` (calendar by season).
 - Design: "league hub" look (css/style.css header): midnight-violet masthead with pill nav into a full-width hero (angled edge, outlined `data-mark` letters), quick tiles on the overview, Montserrat + Inter.
 - Keep the page clearly unofficial (no FIVB logo or branding; keep the fan-sim note in the footer).

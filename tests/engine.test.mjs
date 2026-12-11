@@ -199,14 +199,20 @@ for (const gender of ['men', 'women']) {
   ok(eu.status === 'done' && eu.placements.length === 16, 'the 16-team Euro is played');
 }
 {
-  // Qualifying playoffs: one match per tie, all at the championship's host.
+  // Qualifying playoffs: one match per tie, two weeks after the groups, at the higher-ranked team's home.
   const L = createLeague(3, 'men');
   L.settings.confedQual.EU = { size: 16, direct: 4, format: 'playoffs' };
   refreshConfedQuals(L, ['EU'], { force: true });
-  simulate(L, 'year');
   const q = L.competitions.find(c => c.id === '2000-CQ-EU');
+  while (!q.playoff && nextDay(L) != null) simulate(L, 'day');
+  const pts = Object.fromEntries(Object.values(L.nations).map(n => [n.code, n.points]));
+  const lastGroup = Math.max(...q.matches.filter(m => !m.series).map(m => m.day));
+  simulate(L, 'year');
   ok(q.playoff.ties.length === 4 && q.playoff.ties.every(t => t.games.length === 1 && t.winner), 'four one-match playoffs');
-  ok(new Set(q.matches.filter(m => m.series).map(m => m.venue.code)).size === 1 && q.playoff.venue.code === 'CZE', "playoffs at next year's championship host");
+  ok(q.playoff.day === lastGroup + 14 && q.matches.filter(m => m.series).every(m => m.day === lastGroup + 14), 'played two weeks after the groups');
+  ok(q.playoff.ties.every(t => { const m = q.matches.find(x => x.id === t.games[0]); const top = pts[t.hi] >= pts[t.lo] ? t.hi : t.lo; return m.home === top && m.venue.code === top && m.venue.city === L.nations[top].city; }), "each at the higher-ranked team's home");
+  const cf = L.competitions.find(c => c.id === '2001-CF-EU');
+  ok(!cf || q.playoff.day < cf.start, 'over before the championship');
 }
 {
   // FIVB World Ranking: the FIVB's own worked example (415 v 192 at weight 50).

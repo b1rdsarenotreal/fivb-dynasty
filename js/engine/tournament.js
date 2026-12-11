@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210211536';
-import { applyForm, revertForm } from './form.js?v=20261210211536';
-import { vnlPoolHosts, continental } from './editions.js?v=20261210211536';
-import { shuffle } from './rng.js?v=20261210211536';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261210212149';
+import { applyForm, revertForm } from './form.js?v=20261210212149';
+import { vnlPoolHosts } from './editions.js?v=20261210212149';
+import { shuffle } from './rng.js?v=20261210212149';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -846,13 +846,13 @@ function progress(league, comp) {
   if (mainDone(comp) && tracksDone(comp)) finishCompetition(league, comp);
 }
 
-// ---------- qualifying playoffs (one match each, at the championship host) ----------
+// ---------- qualifying playoffs (one match each, two weeks on, at the higher-ranked team's home) ----------
 /**
  * Who qualifies straight from the groups and how many play off, for `places` places
  * from `groups` groups: whole rows of group finishers qualify (winners, then runners-up…);
  * the places left over go to playoffs between twice as many of the next-best nations.
  */
-export const PLAYOFF_TRAVEL_DAYS = 5;
+export const PLAYOFF_GAP_DAYS = 14; // playoffs come two weeks after the group stage's last day
 export function playoffPlan(places, groups) {
   const rows = groups ? Math.floor(places / groups) : 0;
   const left = places - rows * groups;
@@ -887,38 +887,28 @@ function startPlayoff(league, comp) {
     }
   }
   const lastDay = comp.matches.reduce((mx, m) => Math.max(mx, m.day), comp.start);
-  const day = lastDay + PLAYOFF_TRAVEL_DAYS + 1; // clear days to travel to the playoff venue
-  const venue = playoffVenue(league, comp, pairs[0]?.[0]?.code);
-  comp.playoff = { direct, day, ties: [], venue };
+  const day = lastDay + PLAYOFF_GAP_DAYS;
+  comp.playoff = { direct, day, ties: [], venue: null };
   comp.seedTags = {};
   pairs.forEach(([hi, lo], ti) => {
-    const tie = { hi: hi.code, lo: lo.code, games: [], winner: null, single: true };
+    // Played at the home of whichever of the two is higher in the world ranking.
+    const pts = c => league.nations[c]?.points ?? 0;
+    const home = pts(lo.code) > pts(hi.code) ? lo.code : hi.code;
+    const tie = { hi: hi.code, lo: lo.code, home, games: [], winner: null, single: true };
     comp.seedTags[hi.code] = `${LETTERS[hi.group]}${hi.pos}`;
     comp.seedTags[lo.code] = `${LETTERS[lo.group]}${lo.pos}`;
     comp.playoff.ties.push(tie);
-    // One match, all on the same day at the championship's host.
+    // One match each, all on the same day.
     addSeriesGame(league, comp, ti, 1, day);
   });
   if (!comp.playoff.ties.length) finishCompetition(league, comp);
 }
 
-/** Where the playoffs are played: the championship's host (else the top seed's home). */
-export function playoffVenue(league, comp, fallback) {
-  const champ = league.competitions.find(c => c.id === comp.qualifiesFor);
-  const yr = +String(comp.qualifiesFor || '').slice(0, 4);
-  const picked = league.confedHosts?.[`${comp.confed}${yr}`];
-  const real = continental(league.gender, comp.confed, yr);
-  const realOk = real?.host && league.nations[real.host] && !league.nations[real.host].defunct ? real.host : null;
-  const code = champ?.host || realOk || (picked && picked !== 'auto' && league.nations[picked] ? picked : null) || fallback;
-  if (!code || !league.nations[code]) return null;
-  const city = champ?.host === code && champ.city ? champ.city : code === realOk && real.city ? real.city : league.hostCities?.[`${comp.confed}${yr}`] || league.nations[code].city;
-  return { code, city };
-}
-
 function addSeriesGame(league, comp, ti, k, day) {
   const tie = comp.playoff.ties[ti];
-  const venue = tie.single && comp.playoff.venue ? comp.playoff.venue : { code: tie.hi, city: league.nations[tie.hi].city };
-  const m = newMatch(comp, { away: tie.lo, home: tie.hi, stage: tie.single ? `Playoff ${ti + 1}` : `Playoff ${ti + 1} · Game ${k}`, round: 100 + k, day, ko: true, venue });
+  const host = tie.home || tie.hi;
+  const venue = tie.single && comp.playoff.venue ? comp.playoff.venue : { code: host, city: league.nations[host].city };
+  const m = newMatch(comp, { away: host === tie.hi ? tie.lo : tie.hi, home: host, stage: tie.single ? `Playoff ${ti + 1}` : `Playoff ${ti + 1} · Game ${k}`, round: 100 + k, day, ko: true, venue });
   m.series = { tie: ti, game: k };
   tie.games.push(m.id);
 }

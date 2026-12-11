@@ -2,22 +2,22 @@
 import { confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261210211536';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210211536';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261210211536';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210211536';
-import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore, PLAYOFF_TRAVEL_DAYS } from './engine/tournament.js?v=20261210211536';
-import { realHost } from './engine/era.js?v=20261210211536';
-import { bindLeague } from './ui.js?v=20261210211536';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210211536';
+} from './engine/league.js?v=20261210212149';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261210212149';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261210212149';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261210212149';
+import { isStaged, stagedSpan, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261210212149';
+import { realHost } from './engine/era.js?v=20261210212149';
+import { bindLeague } from './ui.js?v=20261210212149';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261210212149';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261210211536';
+} from './engine/records.js?v=20261210212149';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261210211536';
+} from './ui.js?v=20261210212149';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1111,14 +1111,14 @@ const templateKeyOf = c => (c.type === 'confed' || c.type === 'confedqual' ? `${
 function playoffCard(c) {
   const g = c.format.groups;
   const pp = playoffPlan(c.places, g);
-  const rule = `${pp.rows ? `${['', 'Every group winner', 'The top 2 in every group', 'The top 3 in every group'][pp.rows] || `The top ${pp.rows} in every group`} qualif${pp.rows === 1 ? 'ies' : 'y'} (${pp.direct} place${pp.direct === 1 ? '' : 's'}).` : ''} ${pp.left ? `The last ${pp.left === 1 ? 'place goes' : `${pp.left} places go`} to one-match playoffs between the next ${pp.size} nations, ranked by their group record${pp.size > 2 ? ` (1 v ${pp.size}, 2 v ${pp.size - 1}…)` : ''}. All are played on one day, ${PLAYOFF_TRAVEL_DAYS} clear days after the group stage, at the championship's host.` : 'No playoffs are needed: the places divide evenly between the groups.'}`;
+  const rule = `${pp.rows ? `${['', 'Every group winner', 'The top 2 in every group', 'The top 3 in every group'][pp.rows] || `The top ${pp.rows} in every group`} qualif${pp.rows === 1 ? 'ies' : 'y'} (${pp.direct} place${pp.direct === 1 ? '' : 's'}).` : ''} ${pp.left ? `The last ${pp.left === 1 ? 'place goes' : `${pp.left} places go`} to one-match playoffs between the next ${pp.size} nations, ranked by their group record${pp.size > 2 ? ` (1 v ${pp.size}, 2 v ${pp.size - 1}…)` : ''}. They are played two weeks after the group stage, each at the home of the higher-ranked team in the world ranking.` : 'No playoffs are needed: the places divide evenly between the groups.'}`;
   if (!c.playoff) return `<section class="card"><h2>Playoffs</h2><p>${rule}</p><p class="muted">The playoff series are set once the group stage ends.</p></section>`;
   const chip = code => `<a class="qchip in" href="#nation-${code}">${flag(code, 20)}${esc(code)}</a>`;
   const ties = c.playoff.ties.map((t, i) => {
     const w = seriesScore(c, t);
     const games = t.games.map(id => c.matches.find(m => m.id === id));
     const row = code => `<div class="bg-row ${t.winner === code ? 'won' : t.winner ? 'lost' : ''}"><span class="team">${flag(code, 24)}<span class="seed">${esc(c.seedTags?.[code] || '')}</span><a class="team-link" href="#nation-${code}">${esc(N(code).name)}</a></span><span class="bg-r">${w[code]}</span></div>`;
-    return `<div class="series"><div class="bgame"><div class="bg-head"><span>Playoff ${i + 1}${t.winner ? ' · ' + esc(N(t.winner).name) + ' qualify' : ''}</span><span>${dayLabel(c.year, c.playoff.day, { weekday: false })} · ${esc(t.single && c.playoff.venue ? c.playoff.venue.city : N(t.hi).city)}</span></div>${row(t.hi)}${row(t.lo)}</div>
+    return `<div class="series"><div class="bgame"><div class="bg-head"><span>Playoff ${i + 1}${t.winner ? ' · ' + esc(N(t.winner).name) + ' qualify' : ''}</span><span>${dayLabel(c.year, c.playoff.day, { weekday: false })} · ${esc(games[0]?.venue?.city || N(t.home || t.hi).city)}</span></div>${row(t.hi)}${row(t.lo)}</div>
       <div class="series-games">${games.map(m => `<a href="#" data-act="box" data-id="${m.id}" class="sg ${m.result ? '' : 'tbd'}"><small>${t.single ? 'Match' : `Game ${m.series.game}`}</small><b>${m.result ? `${m.result.home}–${m.result.away}` : dayLabel(c.year, m.day, { weekday: false })}</b></a>`).join('')}${games.length === 2 && !t.winner ? '<span class="sg tbd"><small>Game 3</small><b>if needed</b></span>' : ''}</div></div>`;
   }).join('');
   return `<section class="card"><h2>Playoffs</h2><p class="small muted">${rule}</p>
@@ -1575,7 +1575,7 @@ export function office(tab = 'tournaments') {
         <div class="opts">${optToggle('st-askhosts', s.askHosts !== false, 'Choose championship hosts myself', 'You’re asked before each confederation’s qualifying begins, so the host can take an automatic place. Otherwise the federation picks.')}</div>
         ${howItWorks(`<ul class="explain">
           <li><b>Groups only:</b> groups of about four, each at the home of its top-ranked nation. Group winners qualify, then the best runners-up if more places are left.</li>
-          <li><b>Groups, then playoffs:</b> whole rows of group finishers qualify (every winner, then every runner-up…) as far as the places go; the rest are decided by one-match playoffs between twice as many of the next-best nations (1 v 8, 2 v 7…, kept apart from their own group), all on one day at the championship's host, ${PLAYOFF_TRAVEL_DAYS} clear travel days after the groups.</li>
+          <li><b>Groups, then playoffs:</b> whole rows of group finishers qualify (every winner, then every runner-up…) as far as the places go; the rest are decided by one-match playoffs between twice as many of the next-best nations (1 v 8, 2 v 7…, kept apart from their own group), two weeks after the groups, each at the home of the higher-ranked of the two in the world ranking.</li>
           <li><b>Groups + playoff:</b> one host for the whole event. After the groups, the top nations play a knockout and its winners take the places (needs 1, 2, 4 or 8 places; otherwise it falls back to groups only).</li></ul>
           <p>Members that have left, and the first edition, are filled by world ranking.</p>`, 'The formats')}
         ${!isConfedYear(L.year) && qualWindowPassed(L) ? `<p class="small hint">This season’s qualifying window (January–February) has passed: qualifiers you add now are played in January–February ${L.year + 1}, before the ${L.year + 1} championships.</p>` : ''}

@@ -428,4 +428,31 @@ for (const gender of ['men', 'women']) {
   editEvent(L, cf(), { size: 14 });
   ok(has() && cf().entrants.length === 14, 'a bigger field adds teams on top of the qualifiers');
 }
+{
+  // Every confederation, every cycle: the teams that qualify (and the host) all play the championship,
+  // and format edits or qualifying-rule saves don't change that.
+  const spec = { kind: 'groups', groups: 2, legs: 1, through: 4, ko: { third: true, classification: true } };
+  for (const g of ['men', 'women']) {
+    const L = createLeague(21, g);
+    for (const cf of ['EU', 'AS', 'NC', 'AF']) L.settings.confedQual[cf] = { size: cf === 'EU' ? 12 : 8, direct: 4, format: 'playoffs' };
+    refreshConfedQuals(L, null, { force: true });
+    for (let y = 2000; y < 2008; y++) {
+      if (y % 2) for (const cf of ['EU', 'AS', 'NC', 'AF']) {
+        const c = () => L.competitions.find(x => x.id === `${y}-CF-${cf}`);
+        const q = L.competitions.find(x => x.id === `${y - 1}-CQ-${cf}`);
+        if (!q || !c()) continue;
+        const earned = [...q.direct, ...q.qualified].filter(x => !L.nations[x].defunct && !L.nations[x].suspended);
+        const all = tag => ok(earned.every(x => c().entrants.includes(x)), `${g} ${y} ${cf}: qualified teams in the championship (${tag})`);
+        all('as built');
+        if (y === 2001) {
+          editEvent(L, c(), { size: c().entrants.length, spec });
+          all('after a format edit');
+          refreshConfedQuals(L, [cf], { force: true });
+          all('after saving qualifying rules');
+        }
+      }
+      simulate(L, 'year'); advanceYear(L);
+    }
+  }
+}
 console.log(`ok — ${checks} checks`);

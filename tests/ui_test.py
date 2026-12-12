@@ -116,7 +116,7 @@ with sync_playwright() as p:
     rows = pg.locator("#fm-hosts [data-row]")
     rows.nth(1).locator("select").select_option("ITA"); rows.nth(1).locator("input").fill("Rome")
     pg.select_option("#fm-kind", "groups"); pg.fill("#fm-groups", "3"); pg.fill("#fm-through", "6")
-    pg.check("#fm-ko"); pg.uncheck("#fm-r2")
+    pg.uncheck("#fm-r2")
     pg.wait_for_timeout(100)
     assert "6-team knockout (2 byes" in pg.inner_text("#fm-preview"), pg.inner_text("#fm-preview")
     shot(pg, "13-format-builder")

@@ -1,17 +1,17 @@
 import {
   editEvent, clearTemplate, simulate, advanceYear, findCompetition, findMatch, simMatch, addFriendly, addConfed, removeConfed, addNation,
   dayLabel, nextDay, yearComplete, currentEvents, drawDue, resolveEntrants, entrantsReady, refreshConfedQuals, qualWindowPassed, isConfedYear, refreshLcq, refreshMajors, spreadIntoWindows, eventWindow, refreshCups, refreshChallenger, welcomeNation, setConfedHost, confedQualPlan, completeEntry, estimateMissingHE,
-} from './engine/league.js?v=20261211215906';
-import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261211215906';
-import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261211215906';
-import { vnlCities } from './engine/editions.js?v=20261211215906';
-import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261211215906';
-import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261211215906';
-import { playedGames, teamView, ordinal } from './engine/records.js?v=20261211215906';
-import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261211215906';
-import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261211215906';
-import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261211215906';
-import * as P from './pages.js?v=20261211215906';
+} from './engine/league.js?v=20261211220512';
+import { recordResult, clearResult, isLocked, makeDraw, revealDraw, moveInDraw, resetDraw, setFormat, setBracket, swapInBracket, defaultBracket } from './engine/tournament.js?v=20261211220512';
+import { specSummary, checkSpec, advanceText } from './engine/formats.js?v=20261211220512';
+import { vnlCities } from './engine/editions.js?v=20261211220512';
+import { manualResult, scoringFor, setScores } from './engine/sim.js?v=20261211220512';
+import { refreshAllPoints, rankingTable, isFivb, matchRankChange, syncRankHistory } from './engine/rankings.js?v=20261211220512';
+import { playedGames, teamView, ordinal } from './engine/records.js?v=20261211220512';
+import { scheduleDay, formatTime, viewerZoneName } from './engine/time.js?v=20261211220512';
+import { loadLeague, saveLeague, newLeague, exportLeague, importLeague, onSaveError } from './storage.js?v=20261211220512';
+import { bindLeague, invalidateRanks, esc, flag, team, eventBadge, venueText, statusText, signed, worldRank, compLabel, oddsBar } from './ui.js?v=20261211220512';
+import * as P from './pages.js?v=20261211220512';
 
 let L = null; // loaded from IndexedDB at boot (bottom of this file)
 const S = { viewYear: 2000, day: null, filter: 'all', rankConfed: '', nationConfed: '', search: '', membersView: 'cards', compTab: 'overview', release: null };
@@ -555,7 +555,7 @@ const actions = {
     render();
     if (!S.world) {
       try {
-        S.world = await import('./world.js?v=20261211215906');
+        S.world = await import('./world.js?v=20261211220512');
       } catch {
         toast('Could not load the list of nations.', 'error');
       }
@@ -788,14 +788,16 @@ const actions = {
 function readFormatForm(c) {
   const v = id => document.getElementById(id);
   const n = id => Math.round(+v(id)?.value || 0);
-  const kind = v('fm-kind').value;
+  const picked = v('fm-kind').value;
+  const kind = picked === 'grouponly' ? 'groups' : picked;
+  const useKo = picked !== 'grouponly';
   let spec;
   if (kind === 'knockout') spec = { kind, ko: { third: v('fm-third').checked } };
   else if (kind === 'league') spec = { kind, weeks: n('fm-weeks'), pool: n('fm-pool'), perWeek: n('fm-perweek'), every: 14, finalsTeams: n('fm-finalsteams'), finalsKind: v('fm-finalskind').value, ko: { third: v('fm-third').checked } };
   else spec = {
-    kind, groups: n('fm-groups'), legs: n('fm-legs') || 1, through: v('fm-ko').checked || v('fm-r2').checked ? n('fm-through') : 0,
+    kind, groups: n('fm-groups'), legs: n('fm-legs') || 1, through: useKo || v('fm-r2').checked ? n('fm-through') : 0,
     round2: v('fm-r2').checked ? { groups: n('fm-r2groups'), carry: v('fm-carry').checked } : null, through2: n('fm-through2'),
-    ko: v('fm-ko').checked ? { third: v('fm-third').checked, classification: v('fm-class').checked } : null,
+    ko: useKo ? { third: v('fm-third').checked, classification: v('fm-class').checked } : null,
   };
   const hosts = document.getElementById('fm-hosts') ? [...document.querySelectorAll('#fm-hosts [data-row]')].map(r => ({ code: r.querySelector('[data-fm=hcode]').value, city: r.querySelector('[data-fm=hcity]').value })).filter(h => h.code) : null;
   const dt = v('fm-start')?.value;
@@ -826,6 +828,8 @@ function formatPreview() {
   if (!box) return;
   const kind = document.getElementById('fm-kind').value;
   document.querySelectorAll('.fm-part').forEach(p => (p.hidden = !p.dataset.kind.split(' ').includes(kind)));
+  const thr = document.getElementById('fm-through')?.closest('label');
+  if (thr) thr.hidden = kind === 'grouponly' && !document.getElementById('fm-r2')?.checked; // nobody goes through when the table decides
   const id = location.hash.slice(3);
   const c = findCompetition(L, decodeURIComponent(id)) || P.previewComp(decodeURIComponent(id));
   if (!c) return;

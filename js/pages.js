@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261211214829';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211214829';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261211214829';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211214829';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211214829';
-import { realHost } from './engine/era.js?v=20261211214829';
-import { bindLeague } from './ui.js?v=20261211214829';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211214829';
+} from './engine/league.js?v=20261211215906';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211215906';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261211215906';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211215906';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211215906';
+import { realHost } from './engine/era.js?v=20261211215906';
+import { bindLeague } from './ui.js?v=20261211215906';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211215906';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261211214829';
+} from './engine/records.js?v=20261211215906';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261211214829';
+} from './ui.js?v=20261211215906';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1585,7 +1585,7 @@ export function office(tab = 'tournaments') {
   const body = {
     tournaments() {
       const slotTotal = o => Object.values(o).reduce((a, b) => a + (+b || 0), 0);
-      const lcq = ['OG'].map(k => { const pl = lcqPlan(L, k + '2000'); return `<b>Olympic Qualification Tournament:</b> ${pl.places ? `${pl.size} teams play for ${pl.places} place${pl.places === 1 ? '' : 's'} (${pl.format.koSize ? `${pl.format.groups} groups then a ${pl.format.koSize}-team knockout` : `${pl.format.groups} pool${pl.format.groups === 1 ? '' : 's'}, ${pl.places >= 4 ? 'each pool winner qualifies' : 'the best qualify'}`})` : 'none (every place is handed out)'}`; });
+      const lcq = ['OG'].map(k => { const pl = lcqPlan(L, k + '2000'); return `<b>Olympic Qualification Tournament:</b> ${pl.places ? `${pl.size} teams play for ${pl.places} place${pl.places === 1 ? '' : 's'} (${pl.format.koSize ? `${pl.format.groups} groups then a ${pl.format.koSize}-team knockout` : pl.poolSize ? `${pl.pools} pools of ${pl.poolSize}: the top ${Math.floor(pl.places / pl.pools)} in each pool${pl.places % pl.pools ? ` and the best ${pl.places % pl.pools === 1 ? '' : `${pl.places % pl.pools} `}${ordinal(Math.floor(pl.places / pl.pools) + 1)}-placed team${pl.places % pl.pools === 1 ? '' : 's'}` : ''} qualify` : `${pl.format.groups} pool${pl.format.groups === 1 ? '' : 's'}, the best qualify`})` : 'none (every place is handed out)'}`; });
       const fd = s.olympicFeeder?.from ? +s.olympicFeeder.places || 0 : 0;
       return `<section class="card"><div class="card-head"><h2>Confederations &amp; places</h2></div>
         <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th>Name</th><th>Short</th><th class="num">Members</th><th class="num">World Cup</th><th class="num">Olympics</th><th></th></tr></thead><tbody>

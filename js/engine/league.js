@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261211214829';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261211214829';
-import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261211214829';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261211214829';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261211214829';
-import { confedStages, genericStages } from './editions.js?v=20261211214829';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261211214829';
-import { simulateGame } from './sim.js?v=20261211214829';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261211214829';
-import { WORLD } from '../world.js?v=20261211214829';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261211214829';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261211215906';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261211215906';
+import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261211215906';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261211215906';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261211215906';
+import { confedStages, genericStages } from './editions.js?v=20261211215906';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261211215906';
+import { simulateGame } from './sim.js?v=20261211215906';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261211215906';
+import { WORLD } from '../world.js?v=20261211215906';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261211215906';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1054,7 +1054,9 @@ export function lcqPlan(league, key) {
     const poolSize = og.wqt.poolSize || 4;
     return { places, per, size: pools * poolSize, format: { groups: pools, koSize: 0, thirdPlace: false, groupHosts: true } };
   }
-  if (places >= 3) return { places, per, size: places * 4, format: { groups: places, koSize: 0, thirdPlace: false, groupHosts: true } };
+  // Three pools of seven (a round robin in each): the top two of every pool qualify, then
+  // the best third-placed teams for any places left (the best one, with seven places).
+  if (places >= 3) return { places, per, size: 21, pools: 3, poolSize: 7, format: { groups: 3, koSize: 0, thirdPlace: false, groupHosts: true } };
   const size = Math.max(places + 1, 4, places * 4, 8);
   const format = size <= 5 ? { groups: 1, koSize: 0, thirdPlace: false } : size <= 12 ? { groups: 2, koSize: 4, thirdPlace: places >= 3 } : { groups: 4, koSize: 8, thirdPlace: places >= 3 };
   return { places, per, size, format };
@@ -1323,6 +1325,11 @@ export function migrateLeague(league) {
   league.gender ||= 'men';
   if (league.nations) { refreshAllPoints(league); syncRankHistory(league); } // older saves move to the FIVB World Ranking
   if (league.nations) {
+    // Olympic qualification tournaments not yet drawn move to three pools of seven.
+    for (const q of league.competitions.filter(c => c.type === 'lcq' && c.status === 'scheduled' && !c.entrantsResolved && !c.matches.length && !league.settings.formats?.lcq)) {
+      const plan = lcqPlan(league, q.qualifiesFor);
+      if (plan.places && q.fieldSize !== plan.size) { q.fieldSize = plan.size; q.places = plan.places; q.format = plan.format; }
+    }
     // Hosts you picked that a qualifier, not yet started, left out (an earlier bug let the
     // edition's real host take the automatic place instead): rebuild that qualifier.
     for (const q of league.competitions.filter(c => c.type === 'confedqual' && c.status === 'scheduled' && !c.matches.some(m => m.result))) {

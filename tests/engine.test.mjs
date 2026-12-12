@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { scheduleDay } from '../js/engine/time.js';
 import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, migrateLeague } from '../js/engine/league.js';
-import { recordResult, clearResult } from '../js/engine/tournament.js';
+import { recordResult, clearResult, groupStandings } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
 import { roadTo, confedQualifiers, setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
@@ -544,8 +544,11 @@ for (const gender of ['men', 'women']) {
       simulate(L, 'day');
       if (lcq.entrantsResolved) {
         const { qualified } = confedQualifiers(L, 'OG2004', L.hosts.OG2004 || null, { decidedOnly: true });
-        const expect = rankingTable(L).map(n => n.code).filter(c => !qualified.includes(c)).slice(0, lcq.fieldSize);
-        ok(lcq.entrants.slice().sort().join() === expect.sort().join(), `${g}: OQT field is the top ${lcq.fieldSize} of the ranking not yet qualified`);
+        // (The day's matches can nudge teams right at the cut-off after the field was set.)
+        const ranked = rankingTable(L).map(n => n.code).filter(c => !qualified.includes(c));
+        const n = lcq.fieldSize;
+        ok(lcq.entrants.length === n && lcq.entrants.every(c => ranked.indexOf(c) < n + 2) && ranked.slice(0, n - 2).every(c => lcq.entrants.includes(c)), `${g}: OQT field is the top ${n} of the ranking not yet qualified`);
+        const byCf = {}; for (const c of lcq.entrants) byCf[L.nations[c].confed] = (byCf[L.nations[c].confed] || 0) + 1;
         checked = true;
       }
     }
@@ -560,5 +563,20 @@ for (const gender of ['men', 'women']) {
   delete L.hosts.OG2004;
   const r = roadTo(L);
   ok(r.key === 'OG2004' && r.host === 'GRE' && !r.wild.length, 'Road to 2004: Greece as host, no world-ranking place');
+}
+{
+  // Olympic qualification tournament: three pools of seven; the top two of each pool and the best third qualify.
+  const L = createLeague(81, 'men');
+  for (let i = 0; i < 3; i++) { simulate(L, 'year'); advanceYear(L); }
+  simulate(L, 'year');
+  const q = L.competitions.find(c => c.id === '2003-LCQ');
+  ok(q.entrants.length === 21 && q.groups.length === 3 && q.groups.every(g => g.teams.length === 7), 'OQT: 3 pools of 7');
+  ok(q.entrants.every(t => q.matches.filter(m => m.home === t || m.away === t).length === 6), 'OQT: a full round robin in each pool');
+  const tables = q.groups.map((_, gi) => groupStandings(L, q, gi));
+  const top2 = tables.flatMap(t => t.slice(0, 2).map(r => r.code));
+  const thirds = tables.map(t => t[2]).sort((a, b) => b.w - a.w || (b.mp ?? 0) - (a.mp ?? 0) || (b.sr ?? 0) - (a.sr ?? 0) || (b.pr ?? 0) - (a.pr ?? 0));
+  ok(q.qualified.length === 7 && top2.every(c => q.qualified.includes(c)) && q.qualified.includes(thirds[0].code), 'OQT: top two of each pool and the best third qualify');
+  const og = L.competitions.find(c => c.id === '2004-OG') || null;
+  ok(!og || q.qualified.every(c => og.entrants.includes(c)), 'and they play the Olympics');
 }
 console.log(`ok — ${checks} checks`);

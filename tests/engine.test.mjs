@@ -6,7 +6,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
+import { confedQualifiers, setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -532,5 +532,24 @@ for (const gender of ['men', 'women']) {
   simulate(L, 'year'); advanceYear(L);
   const ch = L.competitions.find(c => c.id === '2003-CF-NC');
   ok(ch.host === pickHost && ch.entrants.includes(pickHost), 'and hosts the championship');
+}
+{
+  // Olympic qualification tournament: the best-ranked teams not yet qualified, no confederation places.
+  for (const g of ['men', 'women']) {
+    const L = createLeague(71, g);
+    for (let i = 0; i < 3; i++) { simulate(L, 'year'); advanceYear(L); } // 2003: OQT for 2004
+    const lcq = L.competitions.find(c => c.id === '2003-LCQ');
+    let checked = false;
+    while (!checked && nextDay(L) != null) {
+      simulate(L, 'day');
+      if (lcq.entrantsResolved) {
+        const { qualified } = confedQualifiers(L, 'OG2004', L.hosts.OG2004 || null, { decidedOnly: true });
+        const expect = rankingTable(L).map(n => n.code).filter(c => !qualified.includes(c)).slice(0, lcq.fieldSize);
+        ok(lcq.entrants.slice().sort().join() === expect.sort().join(), `${g}: OQT field is the top ${lcq.fieldSize} of the ranking not yet qualified`);
+        checked = true;
+      }
+    }
+    ok(checked, `${g}: OQT field built`);
+  }
 }
 console.log(`ok — ${checks} checks`);

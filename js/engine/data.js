@@ -1,7 +1,7 @@
 // Starting world for FIVB Dynasty (1990). The nations and their real-history strength
 // curves are in nations.js; the calendar and qualifying routes by era are in era.js.
-import { CONFEDS, VB_NATIONS } from './nations.js?v=20261211213144';
-import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261211213144';
+import { CONFEDS, VB_NATIONS } from './nations.js?v=20261211214513';
+import { VB_EVENT_DAYS, VB_EVENT_WINDOWS } from './era.js?v=20261211214513';
 
 export const DEFAULT_CONFEDS = CONFEDS;
 // [code, name, iso2 (unused), confed]
@@ -137,7 +137,7 @@ export const DEFAULT_SETTINGS = {
   olympicSlots: { EU: 1, AS: 1, NC: 1, AF: 1 },
   olympicFeeder: { from: null, places: 0 }, // places from an earlier event (World Cup, later the World Cup)
   olympicRanking: 0, // places by world ranking
-  // Nations each confederation sends to the Last-Chance Qualifier (best not yet qualified at its championship).
+  // No longer used: the Olympic qualification tournament takes the best-ranked teams not yet qualified.
   lcqWorldCup: { EU: 0, AS: 0, NC: 0, AF: 0 },
   lcqOlympic: { EU: 4, AS: 2, NC: 3, AF: 1 },
   // Ranking formula (Elo-style, like FIFA SUM / FIVB)

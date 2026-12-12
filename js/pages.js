@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261211213144';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211213144';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261211213144';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211213144';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211213144';
-import { realHost } from './engine/era.js?v=20261211213144';
-import { bindLeague } from './ui.js?v=20261211213144';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211213144';
+} from './engine/league.js?v=20261211214513';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211214513';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261211214513';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211214513';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211214513';
+import { realHost } from './engine/era.js?v=20261211214513';
+import { bindLeague } from './ui.js?v=20261211214513';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211214513';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261211213144';
+} from './engine/records.js?v=20261211214513';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261211213144';
+} from './ui.js?v=20261211214513';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1587,14 +1587,13 @@ export function office(tab = 'tournaments') {
       const lcq = ['OG'].map(k => { const pl = lcqPlan(L, k + '2000'); return `<b>Olympic Qualification Tournament:</b> ${pl.places ? `${pl.size} teams play for ${pl.places} place${pl.places === 1 ? '' : 's'} (${pl.format.koSize ? `${pl.format.groups} groups then a ${pl.format.koSize}-team knockout` : `${pl.format.groups} pool${pl.format.groups === 1 ? '' : 's'}, ${pl.places >= 4 ? 'each pool winner qualifies' : 'the best qualify'}`})` : 'none (every place is handed out)'}`; });
       const fd = s.olympicFeeder?.from ? +s.olympicFeeder.places || 0 : 0;
       return `<section class="card"><div class="card-head"><h2>Confederations &amp; places</h2></div>
-        <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th>Name</th><th>Short</th><th class="num">Members</th><th class="num">World Cup</th><th class="num">Olympics</th><th class="num" title="Teams sent to the Olympic Qualification Tournament">OQT</th><th></th></tr></thead><tbody>
+        <div class="table-wrap"><table class="office-table"><thead><tr><th>Confederation</th><th>Name</th><th>Short</th><th class="num">Members</th><th class="num">World Cup</th><th class="num">Olympics</th><th></th></tr></thead><tbody>
         ${L.confeds.map(c => `<tr><td>${confBadge(c.id, { link: false })}</td>
           <td><input data-cf="${c.id}" data-field="name" value="${esc(c.name)}" style="width:100%;min-width:220px"></td>
           <td><input data-cf="${c.id}" data-field="short" value="${esc(c.short)}" style="width:6em"></td>
           <td class="num">${nationsInConfed(L, c.id).length}</td>
           <td class="num"><input type="number" min="0" data-slot="worldCupSlots" data-cfid="${c.id}" value="${s.worldCupSlots[c.id] || 0}" style="width:4em"></td>
           <td class="num"><input type="number" min="0" data-slot="olympicSlots" data-cfid="${c.id}" value="${s.olympicSlots[c.id] || 0}" style="width:4em"></td>
-          <td class="num"><input type="number" min="0" data-slot="lcqOlympic" data-cfid="${c.id}" value="${s.lcqOlympic?.[c.id] ?? 2}" style="width:4em"></td>
           <td class="c"><button class="btn sm ghost danger" data-act="remove-confed" data-id="${c.id}" title="Dissolve ${esc(c.short)}">Dissolve</button></td></tr>`).join('')}
         </tbody></table></div>
         <div class="opts">
@@ -1604,7 +1603,7 @@ export function office(tab = 'tournaments') {
         </div>
         <p class="small lcq-line">${lcq.join(' · ')}.${Object.values(lcqPlan(L, 'WC2000').per).reduce((a, b) => a + b, 0) < 4 ? ' Fields under 4 are topped up from the world ranking.' : ''}</p>
         ${howItWorks(`<p>Bigger or smaller tournaments get pools of about four and a knockout of about half the field (16 → 4 pools + quarterfinals, 24 → 6 pools + round of 16, 32 → 8 pools + round of 16). Olympic tournaments to 2020 used two pools of six and quarterfinals. An edition that hasn't started is rebuilt when you save; its Format tab can still change the shape.</p>
-          <p>Olympic places not handed to the host, the World Cup (later the World Cup), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. The <b>OQT</b> column sets how many teams each confederation sends: its best finishers at the continental championship that haven't already qualified.</p>`)}
+          <p>Olympic places not handed to the host, the World Cup (later the World Cup), a confederation or the ranking go to the <b>Olympic Qualification Tournament</b>, held late in the year before the Games. Its field is simply the best-ranked teams in the World Ranking that haven't already qualified, with no places kept for any confederation.</p>`)}
         ${saveBar('save-settings', 'Save')}
       </section>
       <section class="card"><div class="card-head"><h2>Found a confederation</h2></div>

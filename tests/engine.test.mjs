@@ -579,4 +579,15 @@ for (const gender of ['men', 'women']) {
   const og = L.competitions.find(c => c.id === '2004-OG') || null;
   ok(!og || q.qualified.every(c => og.entrants.includes(c)), 'and they play the Olympics');
 }
+{
+  // VNL Finals: the host keeps the seed it earned in the preliminary round, or is 8th if it finished outside the top 8.
+  for (const seed of [1, 2, 3, 4, 5, 6]) {
+    const L = createLeague(seed, 'men'); simulate(L, 'year');
+    const nl = L.competitions.find(c => c.id === '2000-NL');
+    const table = groupStandings(L, nl, 0).map(r => r.code);
+    const top = table.slice(0, 8);
+    const want = top.includes(nl.finalsHost) ? top : [...table.filter(c => c !== nl.finalsHost).slice(0, 7), nl.finalsHost];
+    ok(nl.seeds.slice(0, 8).join() === want.join(), `VNL Finals seeds follow the preliminary table (host ${nl.finalsHost} ${table.indexOf(nl.finalsHost) + 1}th)`);
+  }
+}
 console.log(`ok — ${checks} checks`);

@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261211220512';
-import { applyForm, revertForm } from './form.js?v=20261211220512';
-import { vnlPoolHosts } from './editions.js?v=20261211220512';
-import { shuffle } from './rng.js?v=20261211220512';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261211224419';
+import { applyForm, revertForm } from './form.js?v=20261211224419';
+import { vnlPoolHosts } from './editions.js?v=20261211224419';
+import { shuffle } from './rng.js?v=20261211224419';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -1421,6 +1421,19 @@ function stageEntrants(league, comp, spec, idx) {
         if (stageOf(comp, gi) !== s) return;
         add(stageRows(league, comp, s).find(r => r.group === gi && r.pos === 1));
       });
+    }
+  }
+  // The finals host is guaranteed a place but not a seed: it keeps the seed its preliminary
+  // finish earned, or the last seed if it finished outside the qualifying places.
+  if ((spec.from || []).some(f => f.host)) {
+    const h = comp.finalsHost || comp.host;
+    const i = picked.findIndex(p => p.code === h);
+    if (i >= 0) {
+      const [hr] = picked.splice(i, 1);
+      const cmp = (a, b) => a.pos - b.pos || recordSort(a, b);
+      picked.sort(cmp);
+      const at = picked.findIndex(p => cmp(hr, p) < 0);
+      picked.splice(at < 0 ? picked.length : at, 0, hr);
     }
   }
   return picked;

@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261211214513';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211214513';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261211214513';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211214513';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211214513';
-import { realHost } from './engine/era.js?v=20261211214513';
-import { bindLeague } from './ui.js?v=20261211214513';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211214513';
+} from './engine/league.js?v=20261211214829';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211214829';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261211214829';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211214829';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211214829';
+import { realHost } from './engine/era.js?v=20261211214829';
+import { bindLeague } from './ui.js?v=20261211214829';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211214829';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261211214513';
+} from './engine/records.js?v=20261211214829';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261211214513';
+} from './ui.js?v=20261211214829';
 
 let L, S;
 export function bindViews(league, state) {
@@ -264,8 +264,9 @@ function featureBanner(c) {
 function roadCard(r) {
   const chip = (c, inn) => `<a class="qchip ${inn ? 'in' : 'proj'}" href="#nation-${c}">${flag(c, 20)}${esc(c)}</a>`;
   return `<section class="card road"><div class="card-head"><h2>Road to ${esc(r.isWC ? 'the World Cup' : 'the Olympics')} ${r.year}</h2>${r.final ? `<a class="more" href="#c-${r.comp.id}">Field confirmed →</a>` : ''}</div>
-    <p class="small muted" style="margin-top:0">${r.size} teams${r.host ? ` · host ${esc(N(r.host).name)} (${esc(r.city)}) qualifies automatically` : ''}.${r.final ? '' : ' Places not yet decided are projected from the world ranking.'}</p>
+    <p class="small muted" style="margin-top:0">${r.size} teams.${r.final ? '' : ' Places not yet decided are projected from the world ranking.'}</p>
     <div class="road-rows">
+    ${r.host ? `<div class="road-row"><span class="road-cf"><span class="cbadge" style="--cc:#0f8a5f">Host</span><small>1 place</small></span><span class="road-picks">${chip(r.host, true)}</span><span class="small good">${esc(r.city || '')}</span></div>` : r.hostTbd ? `<div class="road-row"><span class="road-cf"><span class="cbadge" style="--cc:#0f8a5f">Host</span><small>1 place</small></span><span class="road-picks"><span class="muted small">To be named</span></span><span class="small muted">Qualifies automatically</span></div>` : ''}
     ${r.fixed.filter(x => x.why !== 'Host').map(x => `<div class="road-row"><span class="road-cf"><span class="cbadge" style="--cc:#b8860b">Holder</span><small>1 place</small></span><span class="road-picks">${chip(x.code, true)}</span><span class="small good">${esc(x.why)}</span></div>`).join('')}
     ${r.feed ? `<div class="road-row"><span class="road-cf"><span class="cbadge" style="--cc:${EVENT_COLORS[r.feed.id.endsWith('VWC') ? 'vwc' : 'worldcup']}">${esc(r.feed.label)}</span><small>${r.feed.places} places</small></span><span class="road-picks">${r.feed.picks.map(c => chip(c, r.feed.decided)).join('')}</span><span class="small ${r.feed.decided ? 'good' : 'muted'}">${r.feed.comp ? `<a href="#c-${r.feed.comp.id}">${r.feed.decided ? `Top ${r.feed.places} at the ${r.feed.comp.year} ${esc(r.feed.label)}` : `${r.feed.comp.year} ${esc(r.feed.label)}`}</a>` : 'Projected'}</span></div>` : ''}
     ${r.rows.filter(row => row.slots).map(row => `<div class="road-row"><span class="road-cf">${confBadge(row.confed.id)}<small>${row.slots} place${row.slots === 1 ? '' : 's'}</small></span><span class="road-picks">${row.picks.map(c => chip(c, row.decided)).join('')}</span><span class="small ${row.decided ? 'good' : 'muted'}">${row.decided ? `Decided ${row.champ.year}` : row.champ ? (row.champ.status === 'active' ? 'Championship live' : `Championship from ${dayLabel(row.champ.year, row.champ.start, { weekday: false })}`) : 'Projected'}</span></div>`).join('')}

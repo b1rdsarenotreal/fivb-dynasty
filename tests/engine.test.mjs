@@ -6,7 +6,7 @@ import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, mi
 import { recordResult, clearResult } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
-import { confedQualifiers, setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
+import { roadTo, confedQualifiers, setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
 import { checkSpec } from '../js/engine/formats.js';
 import { fivbOdds, fivbExpected, rankingTable, refreshAllPoints } from '../js/engine/rankings.js';
 import { annualLeague, challengerCup, worldChamp, olympics, continental, COPY_UNTIL } from '../js/engine/editions.js';
@@ -551,5 +551,14 @@ for (const gender of ['men', 'women']) {
     }
     ok(checked, `${g}: OQT field built`);
   }
+}
+{
+  // Road to the Olympics: the host's place shows as the host (the real one before it's named), not a ranking place.
+  const L = createLeague(5, 'women');
+  for (let i = 0; i < 2; i++) { simulate(L, 'year'); advanceYear(L); }
+  simulate(L, 'year');
+  delete L.hosts.OG2004;
+  const r = roadTo(L);
+  ok(r.key === 'OG2004' && r.host === 'GRE' && !r.wild.length, 'Road to 2004: Greece as host, no world-ranking place');
 }
 console.log(`ok — ${checks} checks`);

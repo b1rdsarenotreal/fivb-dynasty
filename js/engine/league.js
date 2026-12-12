@@ -1,16 +1,16 @@
 // Dynasty state: nations, the yearly calendar (dated games at host venues),
 // qualification, day-by-day simulation and the year rollover.
-import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261211214513';
-import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261211214513';
-import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261211214513';
-import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261211214513';
-import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261211214513';
-import { confedStages, genericStages } from './editions.js?v=20261211214513';
-import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261211214513';
-import { simulateGame } from './sim.js?v=20261211214513';
-import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261211214513';
-import { WORLD } from '../world.js?v=20261211214513';
-import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261211214513';
+import { NATIONS, NATION_STYLE, DEFAULT_CONFEDS, DEFAULT_SETTINGS, DEFAULT_HOSTS, DEFAULT_HOST_CITIES, EVENT_DAYS, EVENT_WINDOWS } from './data.js?v=20261211214829';
+import { normal, pick, shuffle, hashStr, rand } from './rng.js?v=20261211214829';
+import { isFivb, initialPoints, rankingTable, snapshotRankings, refreshAllPoints, seedNation, START_BASE, computeCoefficients, fitSeed, refreshPoints, PROVISIONAL_GAMES, applyInactivity, ensureWrs, syncRankHistory } from './rankings.js?v=20261211214829';
+import { makeCompetition, startCompetition, recordResult, makeDraw, RELEASE_GROUPS, poolWeekOffsets, playoffPlan, isStaged, canEdit, resetDraw, planWeekHosts, groupStandings, eventVenues } from './tournament.js?v=20261211214829';
+import { specToFormat, checkSpec, formatToSpec } from './formats.js?v=20261211214829';
+import { confedStages, genericStages } from './editions.js?v=20261211214829';
+import { COPY_UNTIL, worldChamp, olympics, continental, challengerCup, nextOlympics, worldCupStages, grandChampionsStages, vnlCities } from './editions.js?v=20261211214829';
+import { simulateGame } from './sim.js?v=20261211214829';
+import { NATION_META, curveAt, existsIn, startYear, START_ORDER, suspendedIn, FORMER_CONFEDS, OLD_NC, CONFEDS } from './nations.js?v=20261211214829';
+import { WORLD } from '../world.js?v=20261211214829';
+import { isWorldChampYear, isOlympicYear as isOG, isConfedYear as isCY, isVolleyWorldCupYear, isGrandChampionsYear, isChallengerYear, annualLeague, eraSettings, realHost, majorName, genderWord, confedYearBefore, START_YEAR, HISTORY_END } from './era.js?v=20261211214829';
 
 export const SAVE_VERSION = 1;
 export const GAME = 'fivb-dynasty';
@@ -1945,7 +1945,10 @@ export function roadTo(league) {
   const key = isWorldCupYear(target) ? `WC${target}` : `OG${target}`;
   const isWC = key.startsWith('WC');
   const comp = league.competitions.find(c => c.id === `${target}-${key.slice(0, 2)}`);
-  const host = league.hosts[key] || null;
+  // The host: named, else the real one of that edition; if neither, its place is kept open.
+  const real = realHost(league.gender, key);
+  const host = league.hosts[key] || (real && league.nations[real[0]] && !league.nations[real[0]].defunct ? real[0] : null);
+  const hostTbd = !host;
   const slots = majorSlots(league, key);
   const spec = majorSpec(league, key);
   const size = spec?.size || (isWC ? league.settings.worldCupSize : league.settings.olympicsSize);
@@ -1986,11 +1989,11 @@ export function roadTo(league) {
   const lcqComp = league.competitions.find(c => c.type === 'lcq' && c.qualifiesFor === key) || null;
   const wild = [];
   for (const n of rankingTable(league)) {
-    if (taken.size + wild.length + places >= size) break;
+    if (taken.size + (hostTbd ? 1 : 0) + wild.length + places >= size) break;
     if (!taken.has(n.code)) wild.push(n.code);
   }
   const lcq = places ? { places, comp: lcqComp, qualified: lcqComp?.status === 'done' ? lcqComp.qualified : null, entrants: lcqComp?.entrantsResolved ? lcqComp.entrants : null } : null;
-  return { key, year: target, isWC, name: majorName(isWC ? 'worldcup' : 'olympics', league.gender, target), host, city: hostCity(league, key, host), comp, rows, wild, lcq, size, final: !!comp, fixed, feed };
+  return { key, year: target, isWC, name: majorName(isWC ? 'worldcup' : 'olympics', league.gender, target), host, city: host ? (league.hostCities?.[key] || (real && real[0] === host ? real[1] : null) || hostCity(league, key, host)) : null, hostTbd, comp, rows, wild, lcq, size, final: !!comp, fixed, feed };
 }
 
 // ---------- editing an event: format, size, hosts ----------

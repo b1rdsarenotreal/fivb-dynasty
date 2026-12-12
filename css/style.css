@@ -257,8 +257,9 @@ tr.gold-row td { background: color-mix(in srgb, var(--gold) 10%, transparent); }
 .h-what { font: 700 15px var(--display); letter-spacing: .02em; }
 .h-what small { display: block; font: 500 12px var(--body); color: var(--muted); letter-spacing: 0; }
 .road-rows { display: grid; gap: 8px; }
-.road-row { display: grid; grid-template-columns: 110px minmax(0, 1fr) minmax(90px, 160px); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
-.road-cf { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
+.road-row { display: grid; grid-template-columns: 190px minmax(0, 1fr) minmax(90px, 160px); gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); }
+.road-cf { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; min-width: 0; }
+.road-cf .cbadge { max-width: 100%; white-space: nowrap; }
 .road-cf small { color: var(--muted); font-size: 12px; }
 .road-picks { display: flex; flex-wrap: wrap; gap: 5px; }
 .qchip { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px 2px 3px; border-radius: 999px; font: 700 13px var(--display); letter-spacing: .04em; border: 1px solid var(--line); background: var(--panel); color: var(--ink); text-decoration: none; }

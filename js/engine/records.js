@@ -1,5 +1,5 @@
 // Derived history: season summaries, head-to-head, titles and the record book.
-import { winnerOf } from './tournament.js?v=20261211000745';
+import { winnerOf } from './tournament.js?v=20261211205532';
 
 const PLACE_TEXT = ['Champion', 'Runner-up', 'Third', 'Fourth'];
 
@@ -183,7 +183,7 @@ export const FAMILIES = [
   { key: 'nationsleague', name: 'FIVB Volleyball Nations League', short: 'VNL', every: 'Every year: 18 teams, three weeks of pools, then the Final Eight' },
   { key: 'confed', name: 'Continental Championships', short: 'Continental Championships', every: 'Every odd year from 2001' },
   { key: 'lcq', name: 'Olympic Qualification Tournaments', short: 'Olympic Qualification', every: 'December before each Olympics: pools of four, the winners qualify', qual: true },
-  { key: 'confedqual', name: 'European Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each European Championship', qual: true },
+  { key: 'confedqual', name: 'Continental Championship Qualifiers', short: 'Continental Qualifiers', every: 'The year before each continental championship', qual: true },
   { key: 'vwc', name: 'FIVB World Cup (old format)', short: 'Old World Cup', every: 'Not used in this structure', hidden: true },
   { key: 'gcc', name: 'FIVB World Grand Champions Cup', short: 'Grand Champions Cup', every: 'Not used in this structure', hidden: true },
   { key: 'challenger', name: 'FIVB Challenger Cup', short: 'Challenger Cup', every: 'Every year: 8 teams, knockout; the winner joins the VNL' },

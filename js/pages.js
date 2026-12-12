@@ -2,22 +2,22 @@
 import { decidedMoves, confedInfo, confedShort, generateYear, confedHost, qualWindowPassed, 
   yearCompetitions, findCompetition, ensureStarted, overall, nextDay, dayLabel, dayDate, yearComplete,
   sizeEditable, eventSize, isConfedYear, isWorldCupYear, isOlympicYear, nationsInConfed, roadTo, entrantsReady, confedQualRules, confedQualPlan, lcqPlan, hostDecisions, divLetter, divisionSizes, cupDivSize, cupRules, majorKeys, majorOpen, majorComp, eventWindow, hostCity,
-} from './engine/league.js?v=20261211000745';
-import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211000745';
-import { formatToSpec, specSummary } from './engine/formats.js?v=20261211000745';
-import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211000745';
-import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211000745';
-import { realHost } from './engine/era.js?v=20261211000745';
-import { bindLeague } from './ui.js?v=20261211000745';
-import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211000745';
+} from './engine/league.js?v=20261211205532';
+import { rankingTable, BONUS_WEIGHTS, confedCoef, PROVISIONAL_GAMES, isFivb, FIVB_CUTS } from './engine/rankings.js?v=20261211205532';
+import { formatToSpec, specSummary } from './engine/formats.js?v=20261211205532';
+import { olympics as olympicsSpec, continental as continentalSpec, annualLeague as annualSpec, vnlCities } from './engine/editions.js?v=20261211205532';
+import { isStaged, stagedSpan, plannedEnd, koRest, groupStandings, canEdit, drawComplete, hasCeremony, poolWeekOffsets, NL_TRAVEL_DAYS, bracketSources, sourceLabel, defaultBracket, koLabel, playoffPlan, seriesScore } from './engine/tournament.js?v=20261211205532';
+import { realHost } from './engine/era.js?v=20261211205532';
+import { bindLeague } from './ui.js?v=20261211205532';
+import { scheduleDay, viewerZoneName } from './engine/time.js?v=20261211205532';
 import {
   headToHead, titles, recordBook, playedGames, record, finishText, teamView, FAMILIES, rankAt, rankStats, form, ordinal,
   tournamentRecord, titleHolders, appearances, weeksAtTop,
-} from './engine/records.js?v=20261211000745';
+} from './engine/records.js?v=20261211205532';
 import {
   esc, fmt, signed, flag, team, confBadge, eventBadge, statusBadge, moveArrow, matchRow, bracket, ratingBars,
   rankChart, teamColors, worldRank, confedColor, EVENT_COLORS, EVENT_LABEL, trophy, timeline, compLabel, dateBlock,
-} from './ui.js?v=20261211000745';
+} from './ui.js?v=20261211205532';
 
 let L, S;
 export function bindViews(league, state) {
@@ -1406,10 +1406,18 @@ function nationMatches(code) {
 
 function nationRecord(code) {
   const tr = tournamentRecord(L, code);
-  return FAMILIES.map(f => {
+  // Named for the team's own confederation; events this structure doesn't play are shown
+  // only if the team took part in them.
+  const cf = L.confeds.find(c => c.id === N(code).confed);
+  const title = f => !cf ? f.name
+    : f.key === 'confed' ? cf.champ || `${cf.short} Championship`
+    : f.key === 'confedqual' ? `${cf.champ || `${cf.short} Championship`} Qualifiers`
+    : f.key === 'confedcup' ? `${cf.short} Nations League`
+    : f.name;
+  return FAMILIES.filter(f => tr[f.key].length || (!f.hidden && !f.every.startsWith('Not used'))).map(f => {
     const rows = tr[f.key];
     const best = rows.filter(r => r.place >= 0 && r.comp.status === 'done').sort((a, b) => a.place - b.place)[0];
-    return `<section class="card"><div class="card-head">${trophy(f.key, 30)}<h2>${esc(f.name)}</h2><span class="muted">${rows.length} appearance${rows.length === 1 ? '' : 's'}${best ? ` · best: ${esc(finishText(best.comp, code))}` : ''}</span></div>
+    return `<section class="card"><div class="card-head">${trophy(f.key, 30)}<h2>${esc(title(f))}</h2><span class="muted">${rows.length} appearance${rows.length === 1 ? '' : 's'}${best ? ` · best: ${esc(finishText(best.comp, code))}` : ''}</span></div>
       ${rows.length ? `<div class="table-wrap"><table><thead><tr><th>Edition</th><th>Host</th><th>Result</th><th class="num">Position</th><th class="num">W-L</th><th class="num">Sets</th></tr></thead><tbody>${rows.slice().reverse().map(r => `<tr class="clickable ${(isQual(r.comp) ? r.comp.qualified?.includes(code) : r.place === 0) ? 'gold-row' : ''}" data-href="#c-${r.comp.id}"><td class="b">${r.comp.year}</td><td>${r.comp.host ? team(r.comp.host, { link: false, size: 18 }) : r.comp.type === 'nationsleague' ? '<span class="small muted">Several</span>' : ''}</td><td>${r.place >= 0 && r.place < 3 && r.comp.status === 'done' && !isQual(r.comp) ? ['🥇 ', '🥈 ', '🥉 '][r.place] : ''}${esc(r.finish)}</td><td class="num">${r.place >= 0 ? `${r.place + 1} / ${r.comp.entrants.length}` : '—'}</td><td class="num">${r.w}-${r.l}</td><td class="num">${r.rf}-${r.ra}</td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">Has not taken part yet.</p>'}</section>`;
   }).join('');
 }

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { scheduleDay } from '../js/engine/time.js';
 import { createLeague, simulate, advanceYear, yearComplete, yearCompetitions, migrateLeague } from '../js/engine/league.js';
-import { recordResult, clearResult, groupStandings } from '../js/engine/tournament.js';
+import { recordResult, clearResult, groupStandings, makeDraw } from '../js/engine/tournament.js';
 import { manualResult } from '../js/engine/sim.js';
 import { isWorldChampYear, isOlympicYear, isConfedYear } from '../js/engine/era.js';
 import { roadTo, confedQualifiers, setConfedHost, yearEndOrder, decidedMoves, generateYear, editEvent, refreshConfedQuals, mergeAmericas, qualWindowPassed, buildConfedQual, nextDay } from '../js/engine/league.js';
@@ -588,6 +588,29 @@ for (const gender of ['men', 'women']) {
     const top = table.slice(0, 8);
     const want = top.includes(nl.finalsHost) ? top : [...table.filter(c => c !== nl.finalsHost).slice(0, 7), nl.finalsHost];
     ok(nl.seeds.slice(0, 8).join() === want.join(), `VNL Finals seeds follow the preliminary table (host ${nl.finalsHost} ${table.indexOf(nl.finalsHost) + 1}th)`);
+  }
+}
+{
+  // Hosts get no seed they didn't earn: the VNL Finals host keeps its preliminary place (8th if it
+  // finished outside the top 8); the Challenger Cup host is seeded by its ranking.
+  for (const seed of [1, 2, 3, 5]) {
+    const L = createLeague(seed, 'men');
+    simulate(L, 'year');
+    const nl = L.competitions.find(c => c.id === '2000-NL');
+    const table = groupStandings(L, nl, nl.groups.findIndex(g => (g.stage ?? 0) === 0)).map(r => r.code);
+    const qf = nl.koRounds[0].map(id => nl.matches.find(m => m.id === id));
+    const p = table.indexOf(nl.finalsHost) + 1;
+    const expectSeed = p <= 8 ? p : 8;
+    const opp = qf.find(m => m.home === nl.finalsHost || m.away === nl.finalsHost);
+    const other = opp.home === nl.finalsHost ? opp.away : opp.home;
+    const otherSeed = p <= 8 ? table.indexOf(other) + 1 : table.indexOf(other) + 1;
+    ok(expectSeed + otherSeed === 9, `seed ${seed}: VNL Finals host (prelim ${p}) plays as the ${expectSeed} seed`);
+    const cc = L.competitions.find(c => c.id === '2000-CC');
+    const c = JSON.parse(JSON.stringify(cc));
+    const byPts = c.entrants.slice().sort((a, b) => L.nations[b].points - L.nations[a].points);
+    c.host = byPts[byPts.length - 1];
+    makeDraw(L, c);
+    ok(c.entrants.join() === byPts.join(), `seed ${seed}: Challenger Cup host seeded by its ranking, not first`);
   }
 }
 console.log(`ok — ${checks} checks`);

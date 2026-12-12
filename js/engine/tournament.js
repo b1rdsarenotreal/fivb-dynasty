@@ -1,9 +1,9 @@
 // Generic tournament engine: round-robin groups (or Nations League pool weeks),
 // then a knockout bracket. Every match carries a day of the year and a venue.
-import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261211224419';
-import { applyForm, revertForm } from './form.js?v=20261211224419';
-import { vnlPoolHosts } from './editions.js?v=20261211224419';
-import { shuffle } from './rng.js?v=20261211224419';
+import { applyMatchPoints, applyBonus, snapshotRankings, revertMatchPoints } from './rankings.js?v=20261211224527';
+import { applyForm, revertForm } from './form.js?v=20261211224527';
+import { vnlPoolHosts } from './editions.js?v=20261211224527';
+import { shuffle } from './rng.js?v=20261211224527';
 
 const LETTERS = 'ABCDEFGHIJKLMNOP';
 
@@ -114,7 +114,9 @@ export function drawComplete(comp) {
  */
 export function makeDraw(league, comp) {
   let seeded = comp.entrants.slice().sort(byPoints(league));
-  const hostList = [comp.host, ...(comp.coHosts || []).map(h => h.code)].filter((c, i, a) => c && seeded.includes(c) && a.indexOf(c) === i);
+  // Hosts head Pot 1 (Olympics, World Cup, championships); in the Challenger Cup the host
+  // gets no favours: it is seeded by its ranking like everyone else.
+  const hostList = comp.type === 'challenger' ? [] : [comp.host, ...(comp.coHosts || []).map(h => h.code)].filter((c, i, a) => c && seeded.includes(c) && a.indexOf(c) === i);
   if (hostList.length) seeded = [...hostList, ...seeded.filter(c => !hostList.includes(c))];
   comp.entrants = seeded;
   comp.groups = [];
